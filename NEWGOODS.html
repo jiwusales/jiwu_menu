@@ -187,7 +187,7 @@ body{font-family:Arial,sans-serif;background:#f9f9f9;margin:0;padding:0;color:va
 }
 </style>
 <script src="https://jiwusales.github.io/imgh/image-refresh.js?v=20261028-2" defer></script>
-<script type="module" src="cart-live.js?v=20261128-launch-preorder-cart"></script>
+<script type="module" src="cart-live.js?v=20261128-launch-preorder-line"></script>
 <script src="catalog-locate.js?v=20261030-collection-wishes-v1" defer></script>
 <link rel="stylesheet" href="order-checkout.css?v=20261104-cardless-aligned">
 </head>
@@ -1383,7 +1383,7 @@ function generateLineMessage(){
       }else if(item.currentStatus==="最後一個"){
         statusText="(現貨)";
       }else if(item.currentStatus){
-        statusText=`(${item.currentStatus})`;
+        statusText=`(${window.jiwuCartStatusText?.(item)??item.currentStatus})`;
       }
 
       const hiddenRoles=["其他角色","綜合角色","水族","動物","食物"];
