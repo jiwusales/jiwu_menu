@@ -48,7 +48,7 @@ const CONFIG={
   LINE_LINK:"https://line.me/R/ti/p/@tei8245t",
   LINE_MSG_URL:"https://line.me/R/oaMessage/@tei8245t/?",
   DEPLOY_URL:"https://jiwu-mac-relay.jiwusales.workers.dev/functions/v1/jiwu-public",
-  VISIBLE_STOCK_TAGS:["現貨","路上","SOLD OUT","暫停收單"]
+  VISIBLE_STOCK_TAGS:["現貨","預購","SOLD OUT","暫停收單"]
 };
 async function requestGroupResource(url,type,timeout=60000){
   const controller=typeof AbortController==='function'?new AbortController():null;
@@ -950,6 +950,16 @@ function getItemOrderInfo(item, size=item.selectedSize){
   return sizeOut===false&&info.tagKey==='SOLD OUT'?getStockInfo({...item,status:''}):info;
 }
 
+function getProductStockTag(item){
+  const info=getItemOrderInfo(item);
+  const quantity=Number(item.preorderQuantity)||0;
+  if(info.tagKey!=="路上" || quantity<=0)return info;
+
+  const limited=quantity<=5;
+  const tagText=quantity===1?"最後一個":limited?`剩餘${quantity}個`:"可預訂";
+  return {...info,tagKey:"預購",tagText,tagBg:limited?"#EA5455":info.tagBg};
+}
+
 function canAddItem(item){
   if(item.paused)return false;
   const p=String(item.price||"").trim();
@@ -1018,7 +1028,7 @@ function openVariantPicker(e,variants){
   const ov=document.createElement('div');
   ov.className='variant-overlay';
 
-  const firstInfo=getItemOrderInfo(first);
+  const firstInfo=getProductStockTag(first);
   const showFirstTag=firstInfo.tagKey&&CONFIG.VISIBLE_STOCK_TAGS.includes(firstInfo.tagKey);
 
   ov.innerHTML=`
@@ -1165,7 +1175,7 @@ function openVariantPicker(e,variants){
     priceEl.textContent=getDisplayPrice(selectedItem.price);
     realSizeEl.textContent=String(selectedItem.actualSize||'').replace(/^[^:：]*[:：]\s*/, '');
 
-    const info=getItemOrderInfo(selectedItem);
+    const info=getProductStockTag(selectedItem);
     const showTag=info.tagKey&&CONFIG.VISIBLE_STOCK_TAGS.includes(info.tagKey);
 
     stockEl.style.display=showTag?"flex":"none";
@@ -1716,7 +1726,8 @@ function createCard(variants,sectionColor=""){
   }
 
   const allSoldOut=variants.every(row=>catalogSizeStockOverride(row)??catalogLegacySoldOut(row));
-  const info=item.paused?getItemOrderInfo(item):allSoldOut?getItemOrderInfo(variants[0]):getItemOrderInfo(item);
+  const tagItem=allSoldOut&&!item.paused?variants[0]:item;
+  const info=getProductStockTag(tagItem);
   if(allSoldOut)card.classList.add('is-sold-out');
 
   const shouldShowTag=info.tagKey&&CONFIG.VISIBLE_STOCK_TAGS.includes(info.tagKey);
