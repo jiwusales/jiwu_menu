@@ -1,8 +1,9 @@
 import {cartChanges} from './cart-catalog.mjs?v=20261119-soldout-cart-status';
 let pending=null,checking=false;
 const current=()=>typeof cart!=='undefined'&&Array.isArray(cart)?cart:[];
+const launchPreorderTagColor='#fab460';
 function paint(items){
- cart=items.map(item=>item.currentStatus==='預訂'?{...item,tagBg:item.catalogSheet==='商品庫存'?'#C197D2':'#fab460'}:item);saveCart();updateCartUI();
+ cart=items.map(item=>item.currentStatus==='預訂'?{...item,tagBg:item.catalogSheet==='商品庫存'?'#C197D2':launchPreorderTagColor}:item);saveCart();updateCartUI();
  const modal=document.getElementById('checkout-modal');
  if(modal?.style.display==='flex'&&typeof renderCheckoutSummary==='function')renderCheckoutSummary();
 
@@ -46,15 +47,45 @@ window.jiwuRefreshCart=()=>{
 window.jiwuApplyCartQuote=(items,submittedSignature)=>{
  if(Array.isArray(items)&&submittedSignature===JSON.stringify(current())){paint(items);}
 };
-function paintIssues(){
- for(const selector of ['#cart-list','#modal-summary-list'])document.querySelectorAll(selector+' .cart-item').forEach((row,index)=>{
-  row.querySelector('[data-cart-issue]')?.remove();const item=current()[index];if(!item?._cartIssue)return;
-  const warning=document.createElement('div');warning.dataset.cartIssue='true';warning.textContent=item._cartIssue;warning.style.cssText='color:#b42318;font-size:13px;overflow-wrap:anywhere';
-  (row.querySelector('.cart-item-info')||row).append(warning);
- });
+function paintCartRows(){
+ const items=current();
+ for(const selector of ['#cart-list','#modal-summary-list']){
+  document.querySelectorAll(selector+' .cart-item').forEach((row,index)=>{
+   const item=items[index];
+   const fromLaunch=item?.catalogSheet==='最新開團'||(!item?.catalogSheet&&Boolean(item?.launchItemId));
+   if(fromLaunch&&item.currentStatus==='路上'){
+    const badge=row.querySelector('.cart-tag');
+    if(badge?.textContent.trim()==='路上'){
+     badge.textContent='預訂';
+     badge.style.backgroundColor=launchPreorderTagColor;
+    }
+   }
+
+   row.querySelector('[data-cart-issue]')?.remove();
+   if(!item?._cartIssue)return;
+   const warning=document.createElement('div');
+   warning.dataset.cartIssue='true';
+   warning.textContent=item._cartIssue;
+   warning.style.cssText='color:#b42318;font-size:13px;overflow-wrap:anywhere';
+   (row.querySelector('.cart-item-info')||row).append(warning);
+  });
+ }
 }
-const originalCartRender=updateCartUI;updateCartUI=function(...args){const result=originalCartRender(...args);paintIssues();return result;};
-if(typeof renderCheckoutSummary==='function'){const originalSummary=renderCheckoutSummary;renderCheckoutSummary=function(...args){const result=originalSummary(...args);paintIssues();return result;};}
+const originalCartRender=updateCartUI;
+updateCartUI=function(...args){
+ const result=originalCartRender(...args);
+ paintCartRows();
+ return result;
+};
+if(typeof renderCheckoutSummary==='function'){
+ const originalSummary=renderCheckoutSummary;
+ renderCheckoutSummary=function(...args){
+  const result=originalSummary(...args);
+  paintCartRows();
+  return result;
+ };
+}
+paintCartRows();
 window.addEventListener('storage',event=>{
  const storageKey=typeof CART_KEY!=='undefined'?CART_KEY:'jiwu_cart';
  if(event.key!==storageKey)return;
