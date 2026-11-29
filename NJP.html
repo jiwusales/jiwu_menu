@@ -352,7 +352,7 @@ function getStockInfo(i){
 const raw=String(i.stock||"").trim(),n=Number(raw);
 if(raw&&Number.isFinite(n)&&n===1)return{tagKey:"現貨",tagText:"最後一個",tagBg:"#E24C60",tagColor:"#fff",tagClass:""};
 if(raw&&Number.isFinite(n)&&n>=2&&n<=5)return{tagKey:"現貨",tagText:`剩餘${n}個`,tagBg:STOCK_STYLES["現貨"].bg,tagColor:STOCK_STYLES["現貨"].color,tagClass:""};
-if(raw&&Number.isFinite(n)&&n>5)return{tagKey:"現貨",tagText:"還有餘量",tagBg:STOCK_STYLES["現貨"].bg,tagColor:STOCK_STYLES["現貨"].color,tagClass:""};
+if(raw&&Number.isFinite(n)&&n>5)return{tagKey:"現貨",tagText:"可預訂",cartText:"現貨",tagBg:STOCK_STYLES["現貨"].bg,tagColor:STOCK_STYLES["現貨"].color,tagClass:""};
 const k=String(i.status||"").trim(),s=k==="SOLD OUT"?null:STOCK_STYLES[k];return s?{tagKey:k,tagText:k,tagBg:s.bg,tagColor:s.color,tagClass:s.tagClass}:{tagKey:"",tagText:"",tagBg:"#fab460",tagColor:"white",tagClass:""};
 }
 
@@ -369,7 +369,7 @@ const show=x.tagKey&&CONFIG.VISIBLE_STOCK_TAGS.includes(x.tagKey),text=show?x.ta
 card.innerHTML=`${tag}${noSale?"":'<div class="add-btn-tag">＋</div>'}<img src="${i.img}"><div class="name">${formatName(name)}</div>${noSale?"":`<div class="price">${getDisplayPrice(i.price)}</div>`}${jiwuCatalogSpecHtml(i)}`;
 if(!noSale){
   const restock=!(Number(stock)>0),restockColors=STOCK_STYLES["SOLD OUT"];
-  card.querySelector(".add-btn-tag").onclick=e=>addToCart(e,i,restock?"補貨登記":text,restock?restockColors.bg:x.tagBg,restock?restockColors.color:x.tagColor);
+  card.querySelector(".add-btn-tag").onclick=e=>addToCart(e,i,restock?"補貨登記":x.cartText||text,restock?restockColors.bg:x.tagBg,restock?restockColors.color:x.tagColor);
 }
 card.onclick=()=>zoomCard(card);return card;
 }
