@@ -352,7 +352,7 @@ function getStockInfo(i){
 const raw=String(i.stock||"").trim(),n=Number(raw);
 if(raw&&Number.isFinite(n)&&n===1)return{tagKey:"現貨",tagText:"最後一個",tagBg:"#E24C60",tagColor:"#fff",tagClass:""};
 if(raw&&Number.isFinite(n)&&n>=2&&n<=5)return{tagKey:"現貨",tagText:`剩餘${n}個`,tagBg:STOCK_STYLES["現貨"].bg,tagColor:STOCK_STYLES["現貨"].color,tagClass:""};
-if(raw&&Number.isFinite(n)&&n>5)return{tagKey:"現貨",tagText:"可預訂",cartText:"現貨",tagBg:STOCK_STYLES["現貨"].bg,tagColor:STOCK_STYLES["現貨"].color,tagClass:""};
+if(raw&&Number.isFinite(n)&&n>5)return{tagKey:"",tagText:"",cartText:"現貨",tagBg:STOCK_STYLES["現貨"].bg,tagColor:STOCK_STYLES["現貨"].color,tagClass:""};
 const k=String(i.status||"").trim(),s=k==="SOLD OUT"?null:STOCK_STYLES[k];return s?{tagKey:k,tagText:k,tagBg:s.bg,tagColor:s.color,tagClass:s.tagClass}:{tagKey:"",tagText:"",tagBg:"#fab460",tagColor:"white",tagClass:""};
 }
 

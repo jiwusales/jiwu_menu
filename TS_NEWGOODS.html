@@ -892,7 +892,8 @@ function getProductStockTag(item){
   if(!(quantity>0))return info;
   if(item.publishToPrize&&info.tagKey==='現貨'){
     if(quantity===1)return info;
-    return {...info,tagText:quantity<=5?`剩餘${quantity}個`:"可預訂"};
+    if(quantity>5)return {...info,tagKey:"",tagText:""};
+    return {...info,tagText:`剩餘${quantity}個`};
   }
   if(info.tagKey!=="路上")return info;
   const limited=quantity<=5;
