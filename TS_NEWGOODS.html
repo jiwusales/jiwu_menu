@@ -46,7 +46,7 @@ const CONFIG={
   LINE_LINK:"https://line.me/R/ti/p/@tei8245t",
   LINE_MSG_URL:"https://line.me/R/oaMessage/@tei8245t/?",
   DEPLOY_URL:"https://jiwu-mac-relay.jiwusales.workers.dev/functions/v1/jiwu-public",
-  VISIBLE_STOCK_TAGS:["現貨","路上","SOLD OUT"]
+  VISIBLE_STOCK_TAGS:["現貨","預購","SOLD OUT","暫停收單"]
 };
 // 商品資料先下載，不等待選單、QR 圖與其他頁面圖片。
 const catalogDataRequest=fetch(`${CONFIG.DEPLOY_URL}?format=gviz&sheet=${encodeURIComponent(CONFIG.SHEET_NAME)}`)
@@ -367,6 +367,8 @@ function loadData(){
         price:"售價",
         stock:"庫存",
         preorderQuantity:"受注數量",
+        paused:"暫停收單",
+        launchGroupId:"開團ID",
         launchItemId:"商品ID",
         status:"狀態",
         sn:"貨號",
@@ -392,7 +394,7 @@ function loadData(){
         return String(val).trim();
       };
 
-      let lastGroup="",lastNote="";
+      let lastGroup="",lastNote="",lastLaunchGroupId="";
       let sectionIndex=0,sectionBanner="",sectionColor="";
       let groupPrimaryColor="",bannerCount=0;
       groupSettings={};
@@ -401,10 +403,12 @@ function loadData(){
         const rawGroup=getV(r,COL.group);
         const rawBanner=getV(r,COL.banner);
         const rawColor=getV(r,COL.color);
+        const launchGroupId=getV(r,COL.launchGroupId);
         let productConfig={};try{productConfig=JSON.parse(getV(r,COL.launchConfig)||'{}');}catch(_){}
 
         if(rawGroup!==""&&rawGroup!==lastGroup){
           lastGroup=rawGroup;
+          lastLaunchGroupId="";
           sectionIndex++;
           sectionBanner="";
           sectionColor="";
@@ -412,6 +416,8 @@ function loadData(){
           bannerCount=0;
           lastNote="";
         }
+
+        if(launchGroupId)lastLaunchGroupId=launchGroupId;
 
         if(rawBanner){
           sectionIndex++;
@@ -434,6 +440,10 @@ function loadData(){
 
         return{
           group:lastGroup,
+          launchGroupId:lastLaunchGroupId,
+          publishToPrize:productConfig.publishToPrize===true,
+          prizeManualStockOut:productConfig.prizeManualStockOut,
+          draftHidden:productConfig.draftHidden===true,
           sectionId:sectionIndex,
           sectionBanner,
           sectionColor,
@@ -445,6 +455,7 @@ function loadData(){
           stock:getV(r,COL.stock),
           sizeStockOut:productConfig.sizeStockOut,
           preorderQuantity:getV(r,COL.preorderQuantity),
+          paused:/^(true|1|是)$/i.test(getV(r,COL.paused)),
           stockOutWhenEmpty:productConfig.stockOutWhenEmpty===true,
           launchItemId:getV(r,COL.launchItemId),
           status:getV(r,COL.status),
@@ -456,10 +467,15 @@ function loadData(){
         };
       });
 
+      const launchKey=item=>item.launchGroupId||item.group;
+      const prizeGroups=new Set(rawItems.filter(item=>item.publishToPrize).map(launchKey));
       allItems=rawItems.filter(item=>{
         if(!item.group||!String(item.name).trim())return false;
-        const stockVal=String(item.stock).trim().toLowerCase();
-        return stockVal!=='x'&&stockVal!=='ｘ';
+        const hiddenMarker=item.stock.normalize('NFKC').toLowerCase()==='x';
+        return !hiddenMarker||(!item.draftHidden&&prizeGroups.has(launchKey(item)));
+      }).map(item=>{
+        if(!prizeGroups.has(launchKey(item)))return item;
+        return {...item,publishToPrize:true,stock:previewPrizeStock(item),preorderQuantity:'',paused:false};
       });
 
       allGroups=[...new Set(allItems.map(i=>i.group))];
@@ -691,7 +707,7 @@ function jiwuSelectCatalogFormat(e,item,add){
 function addToCart(e,item,tagText,tagBg,tagColor){
   // New additions only; never normalize existing cart or pending payloads.
   if(jiwuSelectCatalogFormat(e,item,chosen=>{
-    const info=getItemOrderInfo(chosen);
+    const info=getItemCartInfo(chosen);
     addToCart(e,chosen,info.tagText||"預訂",info.tagBg,info.tagColor);
   }))return;
 
@@ -830,13 +846,22 @@ function getVariantKey(item){
   return `${String(item.name||"").trim()}|||${String(item.role||"").trim()}`;
 }
 
+function previewPrizeStock(item){
+  const raw=item.stock.normalize('NFKC').trim();
+  const quantity=Number(raw);
+  if(/^\d+$/.test(raw)&&Number.isSafeInteger(quantity)&&quantity>0)return String(quantity);
+  const manual=item.prizeManualStockOut??(!raw&&item.stockOutWhenEmpty);
+  return manual?'-':'0';
+}
+
 function catalogLegacySoldOut(item){
+  if(item.publishToPrize)return item.stock==='-';
   const stockVal=String(item.stock||"").trim();
   return (item.stockOutWhenEmpty===true||stockVal==='-')&&!(Number(item.stock)>0||Number(item.preorderQuantity)>0);
 }
 
 function catalogSizeStockOverride(item, selectedSize){
-  if(!item.sizeStockOut)return undefined;
+  if(item.publishToPrize||!item.sizeStockOut)return undefined;
   const option=value=>{
     const size=String(value??'').normalize('NFKC').trim().toUpperCase();
     if(!catalogClothingSize.test(size))return undefined;
@@ -851,16 +876,40 @@ function catalogSizeStockOverride(item, selectedSize){
 }
 
 function getItemOrderInfo(item, size=item.selectedSize){
+  if(item.paused)return{tagKey:"暫停收單",tagText:"暫停收單",tagBg:"#A68C73",tagColor:"#fff",tagClass:""};
   const sizeOut=catalogSizeStockOverride(item,size);
   if(sizeOut??catalogLegacySoldOut(item)){
     const s=STOCK_STYLES["SOLD OUT"];
     return{tagKey:"SOLD OUT",tagText:"S☹LD OUT",tagBg:s.bg,tagColor:s.color,tagClass:s.tagClass};
   }
-  const info=getStockInfo(item);
+  const info=getStockInfo(item.publishToPrize&&item.status!=='現貨'?{...item,status:''}:item);
   return sizeOut===false&&info.tagKey==='SOLD OUT'?getStockInfo({...item,status:''}):info;
 }
 
+function getProductStockTag(item){
+  const info=getItemOrderInfo(item);
+  const quantity=Number(item.publishToPrize?item.stock:item.preorderQuantity);
+  if(!(quantity>0))return info;
+  if(item.publishToPrize&&info.tagKey==='現貨'){
+    if(quantity===1)return info;
+    return {...info,tagText:quantity<=5?`剩餘${quantity}個`:"可預訂"};
+  }
+  if(info.tagKey!=="路上")return info;
+  const limited=quantity<=5;
+  const tagText=quantity===1?"最後一個":limited?`剩餘${quantity}個`:"可預訂";
+  return {...info,tagKey:"預購",tagText,tagBg:limited?"#EA5455":info.tagBg};
+}
+
+function getItemCartInfo(item){
+  const info=getItemOrderInfo(item);
+  if(!item.publishToPrize)return info;
+  if(Number(item.stock)>0)return {...info,tagText:"現貨"};
+  const restock=STOCK_STYLES["SOLD OUT"];
+  return {...info,tagText:"補貨登記",tagBg:restock.bg,tagColor:restock.color};
+}
+
 function canAddItem(item){
+  if(item.paused)return false;
   const p=String(item.price||"").trim();
   return p!=="0"&&!/^n$/i.test(p);
 }
@@ -927,7 +976,7 @@ function openVariantPicker(e,variants){
   const ov=document.createElement('div');
   ov.className='variant-overlay';
 
-  const firstInfo=getItemOrderInfo(first);
+  const firstInfo=getProductStockTag(first);
   const showFirstTag=firstInfo.tagKey&&CONFIG.VISIBLE_STOCK_TAGS.includes(firstInfo.tagKey);
 
   ov.innerHTML=`
@@ -1074,7 +1123,7 @@ function openVariantPicker(e,variants){
     priceEl.textContent=getDisplayPrice(selectedItem.price);
     realSizeEl.textContent=String(selectedItem.actualSize||'').replace(/^[^:：]*[:：]\s*/, '');
 
-    const info=getItemOrderInfo(selectedItem);
+    const info=getProductStockTag(selectedItem);
     const showTag=info.tagKey&&CONFIG.VISIBLE_STOCK_TAGS.includes(info.tagKey);
 
     stockEl.style.display=showTag?"flex":"none";
@@ -1085,8 +1134,9 @@ function openVariantPicker(e,variants){
       stockEl.style.color=info.tagColor;
     }
 
-    addBtn.textContent=info.tagKey==="SOLD OUT"?"補貨登記":"加入購物車";
-    addBtn.disabled=false;
+    const restock=info.tagKey==="SOLD OUT"||(selectedItem.publishToPrize&&!(Number(selectedItem.stock)>0));
+    addBtn.textContent=selectedItem.paused?"暫停收單":restock?"補貨登記":"加入購物車";
+    addBtn.disabled=selectedItem.paused;
   }
 
   if(colors.length){
@@ -1119,7 +1169,7 @@ function openVariantPicker(e,variants){
     ev.stopPropagation();
     if(!selectedItem)return;
 
-    const info=getItemOrderInfo(selectedItem);
+    const info=getItemCartInfo(selectedItem);
     addToCart(ev,selectedItem,info.tagText||"預訂",info.tagBg,info.tagColor);
     ov.remove();
   };
@@ -1460,7 +1510,6 @@ function selectGroup(name){
 
 function getStockInfo(item){
   const stockNum=parseFloat(item.stock)||0;
-  if(stockNum>1){const style=STOCK_STYLES["現貨"];return{tagKey:"現貨",tagText:"現貨",tagBg:style.bg,tagColor:style.color,tagClass:style.tagClass};}
 
   if(stockNum===1){
     return{
@@ -1471,6 +1520,8 @@ function getStockInfo(item){
       tagClass:""
     };
   }
+
+  if(stockNum>0){const style=STOCK_STYLES["現貨"];return{tagKey:"現貨",tagText:"現貨",tagBg:style.bg,tagColor:style.color,tagClass:style.tagClass};}
 
   if(Number(item.preorderQuantity)>0){const style=STOCK_STYLES["路上"];return{tagKey:"路上",tagText:"路上",tagBg:style.bg,tagColor:style.color,tagClass:style.tagClass};}
 
@@ -1583,7 +1634,7 @@ function createCard(variants,sectionColor=""){
   }
 
   const allSoldOut=variants.every(row=>catalogSizeStockOverride(row)??catalogLegacySoldOut(row));
-  const info=allSoldOut?getItemOrderInfo(variants[0]):getItemOrderInfo(item);
+  const info=getProductStockTag(allSoldOut&&!item.paused?variants[0]:item);
   if(allSoldOut)card.classList.add('is-sold-out');
 
   const shouldShowTag=info.tagKey&&CONFIG.VISIBLE_STOCK_TAGS.includes(info.tagKey);
@@ -1615,7 +1666,7 @@ function createCard(variants,sectionColor=""){
       e.stopPropagation();
       if(isVariant)openVariantPicker(e,variants);
       else{
-        const i=getItemOrderInfo(item);
+        const i=getItemCartInfo(item);
         addToCart(e,item,i.tagText||"預訂",i.tagBg,i.tagColor);
       }
     };
