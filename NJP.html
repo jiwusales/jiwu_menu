@@ -143,7 +143,7 @@ Object.keys(H).forEach(k=>C[k]=labels.indexOf(H[k]));
 const v=(r,i)=>i===-1||!r.c||!r.c[i]?"":String(r.c[i].v??r.c[i].f??"").trim();
 let g="",banner="",color="",note="";groupSettings={};
 const raw=data.table.rows.map(r=>{const rg=v(r,C.group);if(rg){g=rg;banner=v(r,C.banner)||banner;color=v(r,C.color)||color;note=v(r,C.note)||note;groupSettings[g]={banner,color,note}}return{group:g,role:v(r,C.role)||" ",name:v(r,C.name),originalPrice:v(r,C.originalPrice),price:v(r,C.price),stock:v(r,C.stock),launchItemId:v(r,C.launchItemId),status:v(r,C.status),sn:v(r,C.sn),img:v(r,C.img)||"https://raw.githubusercontent.com/jiwusales/imgh/main/images_1350/image_885310d2.png",url:v(r,C.url),size:v(r,C.size),format:v(r,C.format)}});
-allItems=raw.filter(i=>i.group&&String(i.name).trim()&&!["x","ｘ"].includes(String(i.stock).trim().toLowerCase()));
+allItems=raw.filter(i=>i.group&&String(i.name).trim());
 allGroups=[...new Set(allItems.map(i=>i.group))];
 const ug=getUrlGroup();selectedGroup=allGroups.includes(ug)?ug:allGroups[0];
 if(!ug&&selectedGroup){const u=new URL(location.href);u.searchParams.set("group",selectedGroup);history.replaceState({},"",u.pathname+"?"+u.searchParams)}
@@ -293,7 +293,7 @@ function isCartRestockItem(item){return ['S☹LD OUT','SOLD OUT','補貨登記',
 function generateLineMessage(){
 let msg="你好，我想購買以下酷東西(৹˙꒳​˙ฅ)：\n",total=0,inq=false,n=1,groups={},order=[];
 cart.forEach(i=>{const g=getCartSourceName(i);if(!groups[g]){groups[g]=[];order.push(g)}groups[g].push(i)});
-order.forEach(g=>{msg+=`\n【${g}】\n`;groups[g].forEach(i=>{const p=String(i.price||"").trim();let pt="",pv=0;if(/^\d+$/.test(p)){pv=parseInt(p);pt=`$${p}`}else if(p.includes("-")){pt="參考圖示";inq=inq||!isCartRestockItem(i)}else if(!p){pt="詢問花花";inq=inq||!isCartRestockItem(i)}else{pt=p;inq=inq||!isCartRestockItem(i)}if(!isCartRestockItem(i))total+=pv;const st=isCartRestockItem(i)?"(補貨登記)":"(預訂)",hidden=["三小隻","其他角色","綜合角色","水族","動物","食物"],role=i.role&&!hidden.includes(i.role)?` ${i.role}`:"";msg+=`${n++}. ${st} ${i.name}${jiwuCartFormatSuffix(i)}${role} ${pt}\n`})});
+order.forEach(g=>{msg+=`\n【${g}】\n`;groups[g].forEach(i=>{const p=String(i.price||"").trim();let pt="",pv=0;if(/^\d+$/.test(p)){pv=parseInt(p);pt=`$${p}`}else if(p.includes("-")){pt="參考圖示";inq=inq||!isCartRestockItem(i)}else if(!p){pt="詢問花花";inq=inq||!isCartRestockItem(i)}else{pt=p;inq=inq||!isCartRestockItem(i)}if(!isCartRestockItem(i))total+=pv;const st=isCartRestockItem(i)?"(補貨登記)":"(現貨)",hidden=["三小隻","其他角色","綜合角色","水族","動物","食物"],role=i.role&&!hidden.includes(i.role)?` ${i.role}`:"";msg+=`${n++}. ${st} ${i.name}${jiwuCartFormatSuffix(i)}${role} ${pt}\n`})});
 return appendDeliveryMessage(msg+`\n總金額：$${total}${inq?" + 詢問報價":""}`);
 }
 
@@ -367,7 +367,7 @@ if(sold){const s=STOCK_STYLES["SOLD OUT"];x={tagKey:"SOLD OUT",tagText:"S☹LD O
 if(x.tagKey==="SOLD OUT")card.classList.add("is-sold-out");
 const show=x.tagKey&&CONFIG.VISIBLE_STOCK_TAGS.includes(x.tagKey),text=show?x.tagText:"",tag=text?`<div class="stock-tag ${x.tagClass||""}" style="background:${x.tagBg};color:${x.tagColor}">${text}</div>`:"",hidden=["三小隻","其他角色","綜合角色","水族","動物","食物"],role=String(i.role||"").trim(),name=i.name+(role&&!hidden.includes(role)?` ${role}`:"");
 card.innerHTML=`${tag}${noSale?"":'<div class="add-btn-tag">＋</div>'}<img src="${i.img}"><div class="name">${formatName(name)}</div>${noSale?"":`<div class="price">${getDisplayPrice(i.price)}</div>`}${jiwuCatalogSpecHtml(i)}`;
-if(!noSale)card.querySelector(".add-btn-tag").onclick=e=>addToCart(e,i,text,x.tagBg,x.tagColor);card.onclick=()=>zoomCard(card);return card;
+if(!noSale)card.querySelector(".add-btn-tag").onclick=e=>addToCart(e,i,x.tagKey==="SOLD OUT"?"補貨登記":text,x.tagBg,x.tagColor);card.onclick=()=>zoomCard(card);return card;
 }
 
 function formatName(n){if(!n)return n;return n.includes(" ")?n.split(" ").join("<br>"):n.length>9?n.slice(0,9)+"<br>"+n.slice(9):n}
