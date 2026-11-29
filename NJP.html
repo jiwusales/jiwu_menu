@@ -353,7 +353,7 @@ const raw=String(i.stock||"").trim(),n=Number(raw);
 if(raw&&Number.isFinite(n)&&n===1)return{tagKey:"現貨",tagText:"最後一個",tagBg:"#E24C60",tagColor:"#fff",tagClass:""};
 if(raw&&Number.isFinite(n)&&n>=2&&n<=5)return{tagKey:"現貨",tagText:`剩餘${n}個`,tagBg:STOCK_STYLES["現貨"].bg,tagColor:STOCK_STYLES["現貨"].color,tagClass:""};
 if(raw&&Number.isFinite(n)&&n>5)return{tagKey:"現貨",tagText:"還有餘量",tagBg:STOCK_STYLES["現貨"].bg,tagColor:STOCK_STYLES["現貨"].color,tagClass:""};
-const k=String(i.status||"").trim(),s=STOCK_STYLES[k];return s?{tagKey:k,tagText:k,tagBg:s.bg,tagColor:s.color,tagClass:s.tagClass}:{tagKey:"",tagText:"",tagBg:"#fab460",tagColor:"white",tagClass:""};
+const k=String(i.status||"").trim(),s=k==="SOLD OUT"?null:STOCK_STYLES[k];return s?{tagKey:k,tagText:k,tagBg:s.bg,tagColor:s.color,tagClass:s.tagClass}:{tagKey:"",tagText:"",tagBg:"#fab460",tagColor:"white",tagClass:""};
 }
 
 function renderItems(){
@@ -367,7 +367,11 @@ if(sold){const s=STOCK_STYLES["SOLD OUT"];x={tagKey:"SOLD OUT",tagText:"S☹LD O
 if(x.tagKey==="SOLD OUT")card.classList.add("is-sold-out");
 const show=x.tagKey&&CONFIG.VISIBLE_STOCK_TAGS.includes(x.tagKey),text=show?x.tagText:"",tag=text?`<div class="stock-tag ${x.tagClass||""}" style="background:${x.tagBg};color:${x.tagColor}">${text}</div>`:"",hidden=["三小隻","其他角色","綜合角色","水族","動物","食物"],role=String(i.role||"").trim(),name=i.name+(role&&!hidden.includes(role)?` ${role}`:"");
 card.innerHTML=`${tag}${noSale?"":'<div class="add-btn-tag">＋</div>'}<img src="${i.img}"><div class="name">${formatName(name)}</div>${noSale?"":`<div class="price">${getDisplayPrice(i.price)}</div>`}${jiwuCatalogSpecHtml(i)}`;
-if(!noSale)card.querySelector(".add-btn-tag").onclick=e=>addToCart(e,i,x.tagKey==="SOLD OUT"?"補貨登記":text,x.tagBg,x.tagColor);card.onclick=()=>zoomCard(card);return card;
+if(!noSale){
+  const restock=!(Number(stock)>0),restockColors=STOCK_STYLES["SOLD OUT"];
+  card.querySelector(".add-btn-tag").onclick=e=>addToCart(e,i,restock?"補貨登記":text,restock?restockColors.bg:x.tagBg,restock?restockColors.color:x.tagColor);
+}
+card.onclick=()=>zoomCard(card);return card;
 }
 
 function formatName(n){if(!n)return n;return n.includes(" ")?n.split(" ").join("<br>"):n.length>9?n.slice(0,9)+"<br>"+n.slice(9):n}
