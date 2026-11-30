@@ -331,9 +331,39 @@ function appendDeliveryMessage(message){
 }
 document.getElementById(isDeliveryMobile() ? 'delivery-cart' : 'delivery-modal').hidden = false;
 
+function openPrizeLineCheckout(message){
+  const url = CONFIG.LINE_MSG_URL + encodeURIComponent(message);
+  const submittedCart = cart;
+  cart = [];
+  // Persist before switching apps, since the page can be suspended on handoff.
+  try {
+    saveCart();
+  } catch(error) {
+    cart = submittedCart;
+    throw error;
+  }
+  try {
+    window.location.href = url;
+  } catch(error) {
+    cart = submittedCart;
+    saveCart();
+    throw error;
+  }
+  updateCartUI();
+  toggleCart(false);
+}
+
 async function handleCheckoutEntry(){
   if(!jiwuManualNext){if(typeof window.jiwuEnsureCartCurrent!=='function'){alert('購物車更新功能尚未載入，請重新整理後再試');return;}if(!await window.jiwuEnsureCartCurrent())return;}
-if(!cart.length)return alert("購物車是空的唷！");if(/Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent)){if(!requireDelivery())return;location.href=CONFIG.LINE_MSG_URL+encodeURIComponent(generateLineMessage());setTimeout(()=>{cart=[];saveCart();updateCartUI();toggleCart(false)},1500)}else openCheckoutModal()}
+  if(!cart.length)return alert("購物車是空的唷！");
+  if(!isDeliveryMobile())return openCheckoutModal();
+  if(!requireDelivery())return;
+  try {
+    openPrizeLineCheckout(generateLineMessage());
+  } catch(error) {
+    alert(error.message);
+  }
+}
 function openCheckoutModal(){toggleCart(false);document.getElementById("step-1").style.display="block";document.getElementById("step-2").style.display="none";renderCheckoutSummary();document.getElementById("checkout-modal").style.display="flex"}
 function closeModal(){document.getElementById("checkout-modal").style.display="none"}
 
@@ -416,7 +446,7 @@ if(document.readyState==='loading'){
   <div>景品每箱配率不同，單角色數量超過太多會依序取消 இдஇ 有多會補上</div>
   <div>模擬圖僅供參考，以實際商品為準，有問題請私訊官方LINE @jiwusales</div>
 </footer>
-<script src="catalog-checkout.js?v=20261104-cardless-aligned" defer></script>
+<script src="catalog-checkout.js?v=20261130-prize-line-cart" defer></script>
 </body>
 </html>
 
