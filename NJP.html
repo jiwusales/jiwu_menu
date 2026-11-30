@@ -406,7 +406,7 @@ function createCard(i){
 const card=document.createElement("div");card.className="card";const stock=String(i.stock||"").trim(),sold=stock==="-",noSale=String(i.price||"").trim()==="0";let x;
 if(sold){const s=STOCK_STYLES["SOLD OUT"];x={tagKey:"SOLD OUT",tagText:"S☹LD OUT",tagBg:s.bg,tagColor:s.color,tagClass:s.tagClass}}else x=getStockInfo(i);
 if(x.tagKey==="SOLD OUT")card.classList.add("is-sold-out");
-const show=x.tagKey&&CONFIG.VISIBLE_STOCK_TAGS.includes(x.tagKey),text=show?x.tagText:"",tag=text?`<div class="stock-tag ${x.tagClass||""}" style="background:${x.tagBg};color:${x.tagColor}">${text}</div>`:"",hidden=["三小隻","其他角色","綜合角色","水族","動物","食物"],role=String(i.role||"").trim(),nameHtml=formatName(i.name)+(role&&!hidden.includes(role)?' <span class="product-role">'+jiwuSpecEscape(role)+'</span>':"");
+const show=x.tagKey&&CONFIG.VISIBLE_STOCK_TAGS.includes(x.tagKey),text=show?x.tagText:"",tag=text?`<div class="stock-tag ${x.tagClass||""}" style="background:${x.tagBg};color:${x.tagColor}">${text}</div>`:"",hidden=["三小隻","其他角色","綜合角色","水族","動物","食物"],role=String(i.role||"").trim(),nameHtml=role&&!hidden.includes(role)?formatNameWithRole(i.name,role):formatName(i.name);
 card.innerHTML=`${tag}${noSale?"":'<div class="add-btn-tag">＋</div>'}<img src="${i.img}"><div class="name">${nameHtml}</div>${noSale?"":`<div class="price">${getDisplayPrice(i.price)}</div>`}${jiwuCatalogSpecHtml(i)}${jiwuCardNoteHtml(i)}`;
 if(!noSale){
   const restock=!(Number(stock)>0),restockColors=STOCK_STYLES["SOLD OUT"];
@@ -417,6 +417,7 @@ card.onclick=()=>zoomCard(card);return card;
 
 function formatName(n){if(!n)return n;return n.includes(" ")?n.split(" ").join("<br>"):n.length>9?n.slice(0,9)+"<br>"+n.slice(9):n}
 function jiwuCardNoteHtml(item){const note=String(item?.note??"").trim();return note?`<div class="product-note"><span class="product-note-label">備註：</span>${jiwuSpecEscape(note)}</div>`:""}
+function formatNameWithRole(name,role){const value=String(name||""),formatted=value.includes(" ")?value.split(" ").join("<br>"):value;return formatted+' <span class="product-role">'+jiwuSpecEscape(role)+'</span>'}
 function zoomCard(c){
 const o=document.createElement("div");o.className="card-overlay";
 const clone=c.cloneNode(true);
