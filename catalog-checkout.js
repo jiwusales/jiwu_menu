@@ -36,6 +36,10 @@ window.handleCheckoutEntry=async function(){
   if(!mobile()){openCheckoutModal();sync();return;}
   if(!validate())return;
   const message=generateLineMessage().replace(/（自取）$/,'')+'\n'+[payment,deliveryText(delivery)].filter(Boolean).join('/');
+  if(typeof window.openPrizeLineCheckout==='function'){
+   window.openPrizeLineCheckout(message);
+   return;
+  }
   window.location.href=CONFIG.LINE_MSG_URL+encodeURIComponent(message);
   setTimeout(()=>{cart=[];saveCart();updateCartUI();toggleCart(false);},1500);
  }catch(error){alert(error.message);}
