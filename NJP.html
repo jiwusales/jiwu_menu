@@ -138,11 +138,11 @@ function getUrlGroup(){return new URLSearchParams(location.search).get("group")|
 
 function loadData(){
   return catalogDataRequest.then(t=>{try{
-const data=JSON.parse(t.substr(47).slice(0,-2)),H={group:"團名",role:"角色",name:"名稱",originalPrice:"原價",price:"售價",stock:"庫存",launchItemId:"商品ID",status:"狀態",sn:"貨號",img:"圖片",url:"商品網址",size:"尺寸",format:"格式",note:"備註",banner:"首圖",color:"主色系"},labels=(data.table.cols||[]).map(c=>String(c.label||"").trim()),C={};
+const data=JSON.parse(t.substr(47).slice(0,-2)),H={group:"團名",role:"角色",name:"名稱",originalPrice:"原價",price:"售價",stock:"庫存",launchItemId:"商品ID",status:"狀態",sn:"貨號",img:"圖片",url:"商品網址",size:"尺寸",format:"格式",groupNote:"備註",productNote:"商品備註",banner:"首圖",color:"主色系"},labels=(data.table.cols||[]).map(c=>String(c.label||"").trim()),C={};
 Object.keys(H).forEach(k=>C[k]=labels.indexOf(H[k]));
 const v=(r,i)=>i===-1||!r.c||!r.c[i]?"":String(r.c[i].v??r.c[i].f??"").trim();
 let g="",banner="",color="",note="";groupSettings={};
-const raw=data.table.rows.map(r=>{const rg=v(r,C.group);if(rg){g=rg;banner=v(r,C.banner)||banner;color=v(r,C.color)||color;note=v(r,C.note)||note;groupSettings[g]={banner,color,note}}return{group:g,role:v(r,C.role)||" ",name:v(r,C.name),originalPrice:v(r,C.originalPrice),price:v(r,C.price),stock:v(r,C.stock),launchItemId:v(r,C.launchItemId),status:v(r,C.status),sn:v(r,C.sn),img:v(r,C.img)||"https://raw.githubusercontent.com/jiwusales/imgh/main/images_1350/image_885310d2.png",url:v(r,C.url),size:v(r,C.size),format:v(r,C.format),note:rg?'':v(r,C.note)}});
+const raw=data.table.rows.map(r=>{const rg=v(r,C.group);if(rg){g=rg;banner=v(r,C.banner)||banner;color=v(r,C.color)||color;note=v(r,C.groupNote)||note;groupSettings[g]={banner,color,note}}return{group:g,role:v(r,C.role)||" ",name:v(r,C.name),originalPrice:v(r,C.originalPrice),price:v(r,C.price),stock:v(r,C.stock),launchItemId:v(r,C.launchItemId),status:v(r,C.status),sn:v(r,C.sn),img:v(r,C.img)||"https://raw.githubusercontent.com/jiwusales/imgh/main/images_1350/image_885310d2.png",url:v(r,C.url),size:v(r,C.size),format:v(r,C.format),productNote:v(r,C.productNote)}});
 allItems=raw.filter(i=>i.group&&String(i.name).trim());
 allGroups=[...new Set(allItems.map(i=>i.group))];
 const ug=getUrlGroup();selectedGroup=allGroups.includes(ug)?ug:allGroups[0];
@@ -416,7 +416,7 @@ card.onclick=()=>zoomCard(card);return card;
 }
 
 function formatName(n){if(!n)return n;return n.includes(" ")?n.split(" ").join("<br>"):n.length>9?n.slice(0,9)+"<br>"+n.slice(9):n}
-function jiwuCardNoteHtml(item){const note=String(item?.note??"").trim();return note?`<div class="product-note"><span class="product-note-label">備註：</span>${jiwuSpecEscape(note)}</div>`:""}
+function jiwuCardNoteHtml(item){const note=String(item?.productNote??"").trim();return note?`<div class="product-note"><span class="product-note-label">備註：</span>${jiwuSpecEscape(note)}</div>`:""}
 function formatNameWithRole(name,role){const value=String(name||""),formatted=value.includes(" ")?value.split(" ").join("<br>"):value;return formatted+' <span class="product-role">'+jiwuSpecEscape(role)+'</span>'}
 function zoomCard(c){
 const o=document.createElement("div");o.className="card-overlay";
