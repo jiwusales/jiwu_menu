@@ -33,7 +33,7 @@ window.jiwuErrorText=function(error,kind){
 <meta property="og:image" content="https://raw.githubusercontent.com/jiwusales/imgh/main/images_1350/icon_9a717cff.png">
 <meta property="og:type" content="website">
 <script>
-const CONFIG={THEME_COLOR:"#ffffff",ACTIVE_COLOR:"#f5b080",SHEET_ID:"10Q4EOGZPMsu9WOyabxZjU8j6QNuGduM8L-h_mZ10ypQ",SHEET_NAME:"景品開團",TOP_BAR_TEXT:" ",LINE_MSG_URL:"https://line.me/R/oaMessage/@tei8245t/?",DEPLOY_URL:"https://jiwu-mac-relay.jiwusales.workers.dev/functions/v1/jiwu-public",VISIBLE_STOCK_TAGS:["現貨","SOLD OUT"]};
+const CONFIG={THEME_COLOR:"#ffffff",ACTIVE_COLOR:"#f5b080",SHEET_ID:"10Q4EOGZPMsu9WOyabxZjU8j6QNuGduM8L-h_mZ10ypQ",SHEET_NAME:"景品開團",TOP_BAR_TEXT:" ",LINE_MSG_URL:"https://line.me/R/oaMessage/@tei8245t/?",DEPLOY_URL:"https://jiwu-mac-relay.jiwusales.workers.dev/functions/v1/jiwu-public",VISIBLE_STOCK_TAGS:["預訂","SOLD OUT"]};
 // 商品資料先下載，不等待選單、QR 圖與其他頁面圖片。
 const catalogDataRequest=fetch(`${CONFIG.DEPLOY_URL}?format=gviz&sheet=${encodeURIComponent(CONFIG.SHEET_NAME)}`)
   .then(response=>{if(!response.ok)throw new Error('資料暫時逃跑ㄌ，小法師捕捉中請稍等(๑⁼̴̀д⁼̴́๑)');return response.text();});
@@ -282,9 +282,17 @@ function toggleCart(x){
 document.getElementById("cart-panel").classList.toggle("open",x);document.getElementById("cart-overlay-bg").style.display=x?"block":"none"}
 function getDisplayPrice(p){p=String(p||"").trim();return p.includes("-")?"參考圖示":p===""?"詢問花花":/^\d+$/.test(p)?`$${p}`:p}
 
+function prizeCartBadge(item){
+  const isPrize = !item.catalogSheet || item.catalogSheet === CONFIG.SHEET_NAME;
+  const isPreorder = isPrize && !item._cartBlocked && !isCartRestockItem(item);
+  const label = isPreorder ? "預訂" : item.currentStatus;
+  const style = isPreorder ? STOCK_STYLES["預訂"] : {bg:item.tagBg,color:item.tagColor || "white"};
+  return label ? `<div class="cart-tag" style="background:${style.bg};color:${style.color}">${label}</div>` : "";
+}
+
 function updateCartUI(){
 const list=document.getElementById("cart-list"),badge=document.getElementById("cart-badge"),totalEl=document.getElementById("cart-total");list.innerHTML="";let total=0,inq=false;
-cart.forEach((i,n)=>{const num=/^\d+$/.test(String(i.price||"").trim());if(!isCartRestockItem(i)){total+=num?parseInt(i.price):0;if(!num)inq=true;}const d=document.createElement("div");d.className="cart-item";const tag=i.currentStatus?`<div class="cart-tag" style="background:${i.tagBg};color:${i.tagColor||"white"}">${i.currentStatus}</div>`:"";d.innerHTML=`<img src="${i.img}"><div class="cart-item-info">${tag}<div style="font-weight:bold">${i.name}${jiwuSpecEscape(jiwuCartFormatSuffix(i))}</div><div style="color:#e44d26;font-weight:bold">${getDisplayPrice(i.price)}</div></div><span style="cursor:pointer;color:#ccc;padding:5px" onclick="removeFromCart(${n})">✕</span>`;list.appendChild(d)});
+cart.forEach((i,n)=>{const num=/^\d+$/.test(String(i.price||"").trim());if(!isCartRestockItem(i)){total+=num?parseInt(i.price):0;if(!num)inq=true;}const d=document.createElement("div");d.className="cart-item";const tag=prizeCartBadge(i);d.innerHTML=`<img src="${i.img}"><div class="cart-item-info">${tag}<div style="font-weight:bold">${i.name}${jiwuSpecEscape(jiwuCartFormatSuffix(i))}</div><div style="color:#e44d26;font-weight:bold">${getDisplayPrice(i.price)}</div></div><span style="cursor:pointer;color:#ccc;padding:5px" onclick="removeFromCart(${n})">✕</span>`;list.appendChild(d)});
 badge.textContent=cart.length;badge.style.display=cart.length?"flex":"none";totalEl.textContent=`$${total}${inq?" + 詢問報價":""}`;
 }
 function removeFromCart(n){cart.splice(n,1);saveCart();updateCartUI();if(document.getElementById("checkout-modal").style.display==="flex")renderCheckoutSummary()}
@@ -293,7 +301,7 @@ function isCartRestockItem(item){return ['S☹LD OUT','SOLD OUT','補貨登記',
 function generateLineMessage(){
 let msg="你好，我想購買以下酷東西(৹˙꒳​˙ฅ)：\n",total=0,inq=false,n=1,groups={},order=[];
 cart.forEach(i=>{const g=getCartSourceName(i);if(!groups[g]){groups[g]=[];order.push(g)}groups[g].push(i)});
-order.forEach(g=>{msg+=`\n【${g}】\n`;groups[g].forEach(i=>{const p=String(i.price||"").trim();let pt="",pv=0;if(/^\d+$/.test(p)){pv=parseInt(p);pt=`$${p}`}else if(p.includes("-")){pt="參考圖示";inq=inq||!isCartRestockItem(i)}else if(!p){pt="詢問花花";inq=inq||!isCartRestockItem(i)}else{pt=p;inq=inq||!isCartRestockItem(i)}if(!isCartRestockItem(i))total+=pv;const st=isCartRestockItem(i)?"(補貨登記)":"(現貨)",hidden=["三小隻","其他角色","綜合角色","水族","動物","食物"],role=i.role&&!hidden.includes(i.role)?` ${i.role}`:"";msg+=`${n++}. ${st} ${i.name}${jiwuCartFormatSuffix(i)}${role} ${pt}\n`})});
+order.forEach(g=>{msg+=`\n【${g}】\n`;groups[g].forEach(i=>{const p=String(i.price||"").trim();let pt="",pv=0;if(/^\d+$/.test(p)){pv=parseInt(p);pt=`$${p}`}else if(p.includes("-")){pt="參考圖示";inq=inq||!isCartRestockItem(i)}else if(!p){pt="詢問花花";inq=inq||!isCartRestockItem(i)}else{pt=p;inq=inq||!isCartRestockItem(i)}if(!isCartRestockItem(i))total+=pv;const st=isCartRestockItem(i)?"(補貨登記)":"(預訂)",hidden=["三小隻","其他角色","綜合角色","水族","動物","食物"],role=i.role&&!hidden.includes(i.role)?` ${i.role}`:"";msg+=`${n++}. ${st} ${i.name}${jiwuCartFormatSuffix(i)}${role} ${pt}\n`})});
 return appendDeliveryMessage(msg+`\n總金額：$${total}${inq?" + 詢問報價":""}`);
 }
 
@@ -331,7 +339,7 @@ function closeModal(){document.getElementById("checkout-modal").style.display="n
 
 function renderCheckoutSummary(){
 const list=document.getElementById("modal-summary-list");list.innerHTML="";let total=0,inq=false;
-cart.forEach(i=>{const num=/^\d+$/.test(String(i.price||"").trim());if(!isCartRestockItem(i)){total+=num?parseInt(i.price):0;if(!num)inq=true;}const d=document.createElement("div");d.className="cart-item";const tag=i.currentStatus?`<div class="cart-tag" style="background:${i.tagBg};color:${i.tagColor||"white"}">${i.currentStatus}</div>`:"";d.innerHTML=`<img src="${i.img}"><div class="cart-item-info">${tag}<div style="font-weight:bold">${i.name}${jiwuSpecEscape(jiwuCartFormatSuffix(i))}</div><div style="color:#e44d26;font-weight:bold">${getDisplayPrice(i.price)}</div></div>`;list.appendChild(d)});
+cart.forEach(i=>{const num=/^\d+$/.test(String(i.price||"").trim());if(!isCartRestockItem(i)){total+=num?parseInt(i.price):0;if(!num)inq=true;}const d=document.createElement("div");d.className="cart-item";const tag=prizeCartBadge(i);d.innerHTML=`<img src="${i.img}"><div class="cart-item-info">${tag}<div style="font-weight:bold">${i.name}${jiwuSpecEscape(jiwuCartFormatSuffix(i))}</div><div style="color:#e44d26;font-weight:bold">${getDisplayPrice(i.price)}</div></div>`;list.appendChild(d)});
 document.getElementById("modal-total-price").textContent=`$${total}${inq?" + 詢問報價":""}`;
 }
 
@@ -348,12 +356,15 @@ cart=[];saveCart();updateCartUI();document.getElementById("step-1").style.displa
 function renderGroupNav(){document.getElementById("dynamic-nav").innerHTML=allGroups.map(g=>`<a class="${selectedGroup===g?"active-role":""}" onclick='selectGroup(${JSON.stringify(g)})'>${g}</a>`).join("")}
 function selectGroup(g){if(!allGroups.includes(g)||g===selectedGroup)return;selectedGroup=g;scrollTo({top:0,behavior:"smooth"});renderGroupNav();applyGroupSettings(g);renderItems();const u=new URL(location.href);u.searchParams.set("group",g);history.pushState({},"",u.pathname+"?"+u.searchParams)}
 
-function getStockInfo(i){
-const raw=String(i.stock||"").trim(),n=Number(raw);
-if(raw&&Number.isFinite(n)&&n===1)return{tagKey:"現貨",tagText:"最後一個",tagBg:"#E24C60",tagColor:"#fff",tagClass:""};
-if(raw&&Number.isFinite(n)&&n>=2&&n<=5)return{tagKey:"現貨",tagText:`剩餘${n}個`,tagBg:STOCK_STYLES["現貨"].bg,tagColor:STOCK_STYLES["現貨"].color,tagClass:""};
-if(raw&&Number.isFinite(n)&&n>5)return{tagKey:"",tagText:"",cartText:"現貨",tagBg:STOCK_STYLES["現貨"].bg,tagColor:STOCK_STYLES["現貨"].color,tagClass:""};
-const k=String(i.status||"").trim(),s=k==="SOLD OUT"?null:STOCK_STYLES[k];return s?{tagKey:k,tagText:k,tagBg:s.bg,tagColor:s.color,tagClass:s.tagClass}:{tagKey:"",tagText:"",tagBg:"#fab460",tagColor:"white",tagClass:""};
+function getStockInfo(item){
+  // 庫存欄是整箱內各角色的數量，只用來判斷是否還有預訂名額。
+  const quantity = Number(item.stock);
+  if (!(quantity > 0)) return {tagKey:"",tagText:""};
+
+  const style = STOCK_STYLES["預訂"];
+  // 保留報價 API 使用的值，供結帳比對購物車。
+  const cartText = quantity === 1 ? "最後一個" : "現貨";
+  return {tagKey:"預訂",tagText:"預訂",cartText,tagBg:style.bg,tagColor:style.color,tagClass:style.tagClass};
 }
 
 function renderItems(){
