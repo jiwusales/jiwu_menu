@@ -1,6 +1,20 @@
 <!doctype html>
 <html lang="zh-Hant">
 <head>
+<script id="jiwu-maintenance-schedule">
+(() => {
+  const end = Date.parse('2026-12-05T12:00:00+08:00');
+  if (Date.now() >= end || typeof window.fetch !== 'function') return;
+  const script = document.createElement('script');
+  script.src = 'maintenance-20261205.js';
+  script.jiwuMaintenance = {
+    start: Date.parse('2026-12-05T08:00:00+08:00'),
+    end,
+    fetch: window.fetch.bind(window),
+  };
+  document.head.append(script);
+})();
+</script>
 <!-- JIWU_FAILOVER:BEGIN -->
 <script id="jiwu-failover-config">window.JIWU_FAILOVER_CONFIG={"primaryOrigin":"https://jiwu-mac-relay.jiwusales.workers.dev","backupOrigin":"https://jiwu-api.eu1.netbird.services","preferredRoute":"primary"};</script>
 <script id="jiwu-failover-transport" src="jiwu-transport.js?v=20261107-failover-3"></script>
