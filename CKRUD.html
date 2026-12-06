@@ -954,7 +954,13 @@ function renderItems() {
   grid.className = 'group-grid';
   grid.style.paddingTop = "10px";
 
-  filteredItems.forEach(item => grid.appendChild(createCard(item)));
+  const soldOutCards = document.createDocumentFragment();
+  filteredItems.forEach(item => {
+    const card = createCard(item);
+    const destination = card.querySelector('.stock-tag.sold-out') ? soldOutCards : grid;
+    destination.appendChild(card);
+  });
+  grid.appendChild(soldOutCards);
   container.appendChild(grid);
 }
 

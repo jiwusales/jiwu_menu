@@ -1753,7 +1753,13 @@ function renderItems(){
     });
     const grid=document.createElement('div');
     grid.className='group-grid';
-    grouped.forEach(variants=>grid.appendChild(createCard(variants,section.color)));
+    const soldOutCards=document.createDocumentFragment();
+    grouped.forEach(variants=>{
+      const card=createCard(variants,section.color);
+      const destination=card.querySelector('.stock-tag.sold-out')?soldOutCards:grid;
+      destination.appendChild(card);
+    });
+    grid.appendChild(soldOutCards);
     block.appendChild(grid);
     container.appendChild(block);
     sectionIndex++;
