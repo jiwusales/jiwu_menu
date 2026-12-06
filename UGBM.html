@@ -595,6 +595,23 @@ function jiwuCatalogApparelDiameter(value){
   const size=jiwuCatalogDiameterSize(legacy?legacy[2]:text);
   return {size,formats:size&&legacy?jiwuFormatOptions(legacy[1].toUpperCase()):[]};
 }
+function jiwuCatalogFreeTextSize(item,variant,spec=jiwuSplitProductSpec(item?.size,item?.format)){
+  const raw=String(item?.size??'').trim();
+  if(!raw||spec.size!==raw||variant.colorCode)return '';
+  if(!spec.format&&variant.sizes?.length)return '';
+  const normalized=raw.normalize('NFKC');
+  const scalar=/^(?:[AB](?:10|[0-9])|(?:(?:[HWD長寬高深厚肩袖øφΦ]|直徑|直径)\s*[:：]?\s*)?(?:約\s*)?\d+(?:\.\d+)?\s*(?:mm|cm|公分|毫米|公厘)?)$/i;
+  const physical=value=>scalar.test(value)||jiwuPhysicalSizeGroups(value).length;
+  if(physical(normalized))return '';
+  const apparelMeasure=/(?:[長寬高深厚肩袖]|胸[寬圍宽围]?|腰[圍围]?|臀[圍围]?|衣長|裙長|[褲裤][長长]|袖[長长口]|肩[寬宽]|身幅|身長|身巾|着丈|肩幅|袖丈|股下|長さ|中心幅|ウエスト)\s*[:：]?\s*(?:約\s*)?\d/;
+  const lengthRange=/\d+(?:\.\d+)?\s*[-–—~〜至]\s*\d+(?:\.\d+)?\s*(?:cm|mm|公分|毫米|公厘|センチ|ミリ)/i;
+  if(jiwuIsApparel(item)&&(apparelMeasure.test(normalized)||lengthRange.test(normalized)))return '';
+  const first=normalized.split('/',1)[0].trim();
+  if(first&&normalized.includes('/')&&!jiwuSplitProductSpec(first,'').size)return '';
+  const parsed=String(variant.realSize||'').normalize('NFKC').trim();
+  if(variant.color&&parsed&&(physical(parsed)||jiwuCatalogDiameterSize(parsed)))return '';
+  return raw;
+}
 function jiwuCatalogSpecHtml(items){
   const rows=Array.isArray(items)?items:[items];
   const formats=[...new Set(rows.filter(jiwuIsApparel).flatMap(item=>{
@@ -604,15 +621,21 @@ function jiwuCatalogSpecHtml(items){
     return diameter.formats.length?diameter.formats:jiwuFormatOptions(jiwuSplitProductSpec(item?.size,item?.format).format);
   }))];
   const sizes=[...new Set(rows.map(item=>{
-    if(jiwuIsApparel(item))return jiwuCatalogApparelDiameter(item?.size).size;
     const spec=jiwuSplitProductSpec(item?.size,item?.format);
+    const variant=parseItemVariant(item),text=jiwuCatalogFreeTextSize(item,variant,spec);
+    if(text)return text;
+    if(jiwuIsApparel(item))return jiwuCatalogApparelDiameter(item?.size).size;
     if(!spec.size)return '';
-    const raw=String(item?.size??'').trim(),parsed=String(parseItemVariant(item).realSize||'').trim();
+    const raw=String(item?.size??'').trim(),parsed=String(variant.realSize||'').trim();
     return parsed&&parsed!==raw?parsed:String(spec.size).trim();
   }).filter(Boolean))];
   const parts=[];
   if(formats.length)parts.push('<span class="product-format">'+jiwuSpecEscape(formats.join(' '))+'</span>');
-  if(sizes.length)parts.push('<span class="product-physical-size">'+jiwuSpecEscape(sizes.join(' / '))+'</span>');
+  const sizeText=sizes.join(' / ');
+  if(sizeText){
+    const spacing=/[\n\r\t]| {2}/.test(sizeText)?' style="white-space:pre-wrap;overflow-wrap:anywhere"':'';
+    parts.push('<span class="product-physical-size"'+spacing+'>'+jiwuSpecEscape(sizeText)+'</span>');
+  }
   return '<div class="size">'+parts.join(' · ')+'</div>';
 }
 
