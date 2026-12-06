@@ -670,9 +670,21 @@ function jiwuIsApparel(item){
   const kind=String(item?.kind||'').normalize('NFKC').trim(),name=String(item?.name||'').normalize('NFKC');
   return /服飾|服装|衣著|衣服/.test(kind)||/(?:POLO|大學\s*T|(?:長|短|半袖)\s*T(?:[^a-z]|$)|T恤|Tシャツ|上衣|襯衫|外套|毛衣|針織衫|衛衣|帽T|連帽衫|背心|洋裝|連身裙|裙子|棉褲|長褲|短褲|居家服|睡衣|服飾|襪|圍巾|手套|帽子)/i.test(name);
 }
+function jiwuCatalogDiameterSize(value){
+  const text=String(value??'').trim();
+  if(!/ø/i.test(text))return '';
+  const dimensions=text.normalize('NFKC').split('/').map(part=>part.trim()).filter(Boolean);
+  const diameter=/^ø$|ø\s*[:：]?\s*(?:約\s*)?\d|\d\s*(?:mm|cm|公分|毫米)?\s*ø/i;
+  const scalar=/^(?:[HWD長寬高深厚肩袖]\s*[:：]?\s*)?\d+(?:\.\d+)?(?:\s*(?:mm|cm|公分|毫米))?$/i;
+  // Leave slash-delimited legacy color and option labels to the variant parser.
+  return dimensions.every(part=>diameter.test(part)||scalar.test(part)||jiwuPhysicalSizeGroups(part).length)?text:'';
+}
 function jiwuCatalogSpecHtml(items){
   const rows=Array.isArray(items)?items:[items],variants=rows.map(parseItemVariant);
-  const sizes=[...new Set(rows.filter(item=>!jiwuIsApparel(item)).map(item=>String(parseItemVariant(item).realSize||'').trim()).filter(Boolean))];
+  const sizes=[...new Set(rows.map((item,index)=>{
+    const parsed=String(variants[index].realSize||'').trim();
+    return jiwuCatalogDiameterSize(item?.size)||(jiwuIsApparel(item)?jiwuCatalogDiameterSize(parsed):parsed);
+  }).filter(Boolean))];
   const formats=rows.some(jiwuIsDrawVariant)?[]:[...new Set(rows.filter(jiwuIsApparel).flatMap(item=>parseItemVariant(item).sizes||[]))];
   const parts=[];
   if(formats.length)parts.push('<span class="product-format">'+jiwuSpecEscape(formats.join(' '))+'</span>');

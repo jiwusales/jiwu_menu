@@ -580,13 +580,31 @@ function jiwuIsApparel(item){
   const name=String(item?.name||'').normalize('NFKC');
   return /(?:POLO|大學\s*T|(?:長|短|半袖)\s*T(?:[^a-z]|$)|T恤|Tシャツ|上衣|襯衫|外套|毛衣|針織衫|衛衣|帽T|連帽衫|背心|洋裝|連身裙|裙子|棉褲|長褲|短褲|居家服|睡衣|服飾|襪|圍巾|手套|帽子)/i.test(name);
 }
+function jiwuCatalogDiameterSize(value){
+  const text=String(value??'').trim();
+  if(!/ø/i.test(text))return '';
+  const dimensions=text.normalize('NFKC').split('/').map(part=>part.trim()).filter(Boolean);
+  const diameter=/^ø$|ø\s*[:：]?\s*(?:約\s*)?\d|\d\s*(?:mm|cm|公分|毫米)?\s*ø/i;
+  const scalar=/^(?:[HWD長寬高深厚肩袖]\s*[:：]?\s*)?\d+(?:\.\d+)?(?:\s*(?:mm|cm|公分|毫米))?$/i;
+  // Leave slash-delimited legacy color and option labels to the variant parser.
+  return dimensions.every(part=>diameter.test(part)||scalar.test(part)||jiwuPhysicalSizeGroups(part).length)?text:'';
+}
+function jiwuCatalogApparelDiameter(value){
+  const text=String(value??'').trim();
+  const legacy=text.normalize('NFKC').match(/^((?:(?:XXXS|XXS|XS|S|M|L|XL|XXL|XXXL|[2-5]XL|F|FREE|SML)\s*\/\s*)+)([\s\S]+)$/i);
+  const size=jiwuCatalogDiameterSize(legacy?legacy[2]:text);
+  return {size,formats:size&&legacy?jiwuFormatOptions(legacy[1].toUpperCase()):[]};
+}
 function jiwuCatalogSpecHtml(items){
   const rows=Array.isArray(items)?items:[items];
   const formats=[...new Set(rows.filter(jiwuIsApparel).flatMap(item=>{
     const variant=parseItemVariant(item);
-    return variant.sizes?.length?variant.sizes:jiwuFormatOptions(jiwuSplitProductSpec(item?.size,item?.format).format);
+    if(variant.sizes?.length)return variant.sizes;
+    const diameter=jiwuCatalogApparelDiameter(item?.size);
+    return diameter.formats.length?diameter.formats:jiwuFormatOptions(jiwuSplitProductSpec(item?.size,item?.format).format);
   }))];
-  const sizes=[...new Set(rows.filter(item=>!jiwuIsApparel(item)).map(item=>{
+  const sizes=[...new Set(rows.map(item=>{
+    if(jiwuIsApparel(item))return jiwuCatalogApparelDiameter(item?.size).size;
     const spec=jiwuSplitProductSpec(item?.size,item?.format);
     if(!spec.size)return '';
     const raw=String(item?.size??'').trim(),parsed=String(parseItemVariant(item).realSize||'').trim();
