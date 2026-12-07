@@ -66,8 +66,8 @@ window.jiwuErrorText=function(error,kind){
       DEPLOY_URL: "https://jiwu-mac-relay.jiwusales.workers.dev/functions/v1/jiwu-public",
 
       // 這個頁面要顯示哪些貨況標籤？把不想顯示的名稱刪掉即可（順序不影響顯示邏輯）
-      // 可用選項："現貨"、"SOLD OUT"、"受注"、"路上"、"預訂"
-      VISIBLE_STOCK_TAGS: ["現貨", "SOLD OUT", "路上"],
+      // 可用選項："現貨"、"SOLD OUT"、"受注"、"預訂"
+      VISIBLE_STOCK_TAGS: ["現貨", "SOLD OUT", "受注"],
 
       // 同 IP 下不同角色的商品卡邊框顏色對照表 (未設定的角色會預設使用 THEME_COLOR)
       ROLE_BORDER_COLORS: {
@@ -358,6 +358,7 @@ let selectedStockFilters = [];
 // 「路上」已經在 getStockInfo() 裡直接併入「現貨」的 key，所以這裡不用另外列
 const STOCK_FILTER_OPTIONS = [
   { key: "現貨", label: "現貨" },
+  { key: "受注", label: "受注" },
   { key: "預訂", label: "預訂" },
   { key: "SOLD OUT", label: "補貨登記" }
 ];
@@ -383,7 +384,7 @@ function loadData() {
       const data = JSON.parse(t.substr(47).slice(0,-2));
 
       // 依標題名稱找出每個欄位在試算表中的實際位置
-      const HEADER_NAMES = { ip: "IP", role: "角色", type: "種類", name: "名稱", originalPrice: "原價", price: "售價", colStock: "庫存", colShop: "店面", colNonStock: "非現", status: "狀態", sn: "貨號", img: "圖片", url: "商品網址", size: "尺寸",format:"格式", note: "首圖" };
+      const HEADER_NAMES = { ip: "IP", role: "角色", type: "種類", name: "名稱", originalPrice: "原價", price: "售價", colStock: "庫存", colShop: "店面", colNonStock: "非現", stockOutWhenEmpty: "缺貨設定", status: "狀態", sn: "貨號", img: "圖片", url: "商品網址", size: "尺寸",format:"格式", note: "首圖" };
       const colLabels = (data.table.cols || []).map(c => String(c.label || "").trim());
       const COL = {};
       Object.keys(HEADER_NAMES).forEach(key => {
@@ -406,6 +407,7 @@ function loadData() {
         colStock: getV(r, COL.colStock),
         colShop: getV(r, COL.colShop),
         colNonStock: getV(r, COL.colNonStock),
+        stockOutWhenEmpty: /^true$/i.test(getV(r, COL.stockOutWhenEmpty)),
         status: getV(r, COL.status),
         sn: getV(r, COL.sn),
         img: getV(r, COL.img) || "https://raw.githubusercontent.com/jiwusales/imgh/main/images_1350/image_885310d2.png",
@@ -972,9 +974,10 @@ function getStockInfo(item) {
   const stockNum = parseFloat(item.colStock) || 0;
   const shopNum = parseFloat(item.colShop) || 0;
   const nonStockNum = parseFloat(item.colNonStock) || 0;
-  const nonStockRaw = String(item.colNonStock).toLowerCase();
+  const marked = String(item.colNonStock ?? "").trim().match(/^(?:v(\d+)|(\d+)v)$/i);
+  const preorderQuantity = Number(marked?.[1] ?? marked?.[2] ?? 0);
 
-  if (item.colStock === "-") {
+  if (stockNum <= 0 && shopNum <= 0 && preorderQuantity === 0 && (item.stockOutWhenEmpty || item.colStock === "-")) {
     tagKey = "SOLD OUT";
     tagText = "S☹LD OUT";
     tagBg = "#3a3a3a";
@@ -993,7 +996,7 @@ function getStockInfo(item) {
     tagBg = "#FFF4BD";
     tagColor = "#333";
   }
-  else if (nonStockNum > 0 && nonStockRaw.endsWith('v')) {
+  else if (preorderQuantity > 0) {
     tagKey = "受注";
     tagText = "受注";
     tagBg = "#B1DEC1";
@@ -1008,7 +1011,14 @@ function getStockInfo(item) {
     tagText = "預訂";
     tagBg = "#C197D2";
   }
-  return { tagKey, tagText, tagBg, tagColor, tagClass };
+  return { tagKey, tagText, tagBg, tagColor, tagClass, preorderQuantity };
+}
+
+function getProductStockTag(info) {
+  if (info.tagKey !== "受注") return info;
+  const quantity = info.preorderQuantity;
+  const tagText = quantity === 1 ? "最後一個" : quantity <= 5 ? `剩餘${quantity}個` : "可預訂";
+  return { ...info, tagText, tagBg: quantity <= 5 ? "#EA5455" : "#6C95B0" };
 }
 
 function createCard(item) {
@@ -1018,16 +1028,18 @@ function createCard(item) {
   const borderCol = CONFIG.ROLE_BORDER_COLORS[item.role] || CONFIG.THEME_COLOR;
   card.style.borderColor = borderCol;
 
-  const { tagKey, tagText, tagBg, tagColor, tagClass } = getStockInfo(item);
+  const orderInfo = getStockInfo(item);
+  const { tagKey, tagText, tagBg, tagColor, tagClass } = getProductStockTag(orderInfo);
   if (tagKey === "SOLD OUT") card.classList.add('is-sold-out'); // 灰階效果不受標籤顯示設定影響，只要是售完狀態就套用
 
   // 依照 CONFIG.VISIBLE_STOCK_TAGS 決定這個標籤是否要顯示
-  const shouldShowTag = tagKey && CONFIG.VISIBLE_STOCK_TAGS.includes(tagKey);
+  const shouldShowTag = tagKey && tagText !== "路上" && CONFIG.VISIBLE_STOCK_TAGS.includes(tagKey);
   const displayTagText = shouldShowTag ? tagText : "";
+  const cartTagText = shouldShowTag || orderInfo.tagText === "路上" ? orderInfo.tagText : "";
 
   let finalTagClass = tagClass ? tagClass : (displayTagText.length >= 2 ? "vertical" : "");
   let tagHtml = displayTagText ? `<div class="stock-tag ${finalTagClass}" style="background-color:${tagBg}; color:${tagColor};">${displayTagText}</div>` : "";
-  let addBtnHtml = `<div class="add-btn-tag" onclick="addToCart(event, ${JSON.stringify(item).replace(/"/g, '&quot;')}, '${displayTagText}', '${tagBg}', '${tagColor}')">＋</div>`;
+  let addBtnHtml = `<div class="add-btn-tag" onclick="addToCart(event, ${JSON.stringify(item).replace(/"/g, '&quot;')}, '${cartTagText}', '${orderInfo.tagBg}', '${orderInfo.tagColor}')">＋</div>`;
   const sizeHtml=jiwuCatalogSpecHtml(item);
   
   card.innerHTML = `${tagHtml}${addBtnHtml}<img src="${item.img}"><div class="name">${formatName(item.name)}</div><div class="price">${getDisplayPrice(item.price)}</div>${sizeHtml}`;
