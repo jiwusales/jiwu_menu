@@ -69,6 +69,8 @@ window.jiwuErrorText=function(error,kind){
       // 可用選項："現貨"、"SOLD OUT"、"受注"、"預訂"
       VISIBLE_STOCK_TAGS: ["現貨", "SOLD OUT", "受注"],
 
+      ROLE_ORDER: ["吉伊", "小八", "兔兔", "小桃", "師傅", "栗子", "獅薩", "古本", "其他角色", "三小隻", "綜合角色"],
+
       // 同 IP 下不同角色的商品卡邊框顏色對照表 (未設定的角色會預設使用 THEME_COLOR)
       ROLE_BORDER_COLORS: {
         "吉伊": "#d77485",
@@ -414,7 +416,7 @@ function renderCatalogData(t) {
   const data = JSON.parse(t.substr(47).slice(0,-2));
 
   // 依標題名稱找出每個欄位在試算表中的實際位置
-  const HEADER_NAMES = { ip: "IP", role: "角色", type: "種類", name: "名稱", originalPrice: "原價", price: "售價", colStock: "庫存", colShop: "店面", colNonStock: "非現", stockOutWhenEmpty: "缺貨設定", status: "狀態", sn: "貨號", img: "圖片", url: "商品網址", size: "尺寸",format:"格式", note: "首圖" };
+  const HEADER_NAMES = { ip: "IP", role: "角色", type: "種類", name: "名稱", originalPrice: "原價", price: "售價", colStock: "庫存", colShop: "店面", colNonStock: "非現", stockOutWhenEmpty: "缺貨設定", listing: "目錄狀態", status: "狀態", sn: "貨號", img: "圖片", url: "商品網址", size: "尺寸",format:"格式", note: "首圖" };
   const colLabels = (data.table.cols || []).map(c => String(c.label || "").trim());
   const COL = {};
   Object.keys(HEADER_NAMES).forEach(key => {
@@ -438,6 +440,7 @@ function renderCatalogData(t) {
     colShop: getV(r, COL.colShop),
     colNonStock: getV(r, COL.colNonStock),
     stockOutWhenEmpty: /^true$/i.test(getV(r, COL.stockOutWhenEmpty)),
+    listing: getV(r, COL.listing),
     status: getV(r, COL.status),
     sn: getV(r, COL.sn),
     img: getV(r, COL.img) || "https://raw.githubusercontent.com/jiwusales/imgh/main/images_1350/image_885310d2.png",
@@ -449,9 +452,7 @@ function renderCatalogData(t) {
   const nextItems = rawItems.filter(item => {
     // 空白列與首圖設定列不產生商品卡片。
     if (!String(item.name || "").trim()) return false;
-    if (CONFIG.IP_NAME && item.ip && item.ip !== CONFIG.IP_NAME) return false;
-    const stockVal = String(item.colStock).trim().toLowerCase();
-    return stockVal !== 'x' && stockVal !== 'ｘ';
+    return !CONFIG.IP_NAME || !item.ip || item.ip === CONFIG.IP_NAME;
   });
   if (catalogLoaded && JSON.stringify(nextItems) === JSON.stringify(allItems)) return;
 
@@ -459,7 +460,11 @@ function renderCatalogData(t) {
   const banner = CONFIG.IP_NAME ? rawItems.find(item => item.ip === CONFIG.IP_NAME) : rawItems[0];
   renderBanner(banner?.note ?? "");
   allItems = nextItems;
-  allCategories = [...new Set(allItems.map(i => i.role))];
+  const roles = [...new Set(allItems.map(item => item.role).filter(role => role.trim()))];
+  allCategories = [
+    ...CONFIG.ROLE_ORDER.filter(role => roles.includes(role)),
+    ...roles.filter(role => !CONFIG.ROLE_ORDER.includes(role))
+  ];
   allTypes = [...new Set(allItems.map(i => i.type))];
   
   renderSideMenu();
@@ -1014,7 +1019,12 @@ function getStockInfo(item) {
   const quantity = Number(marked?.[1] ?? marked?.[2]);
   const preorderQuantity = Number.isSafeInteger(quantity) ? quantity : null;
 
-  if (stockNum <= 0 && shopNum <= 0 && !preorderQuantity && (preorderQuantity === 0 || item.stockOutWhenEmpty || stock === "-")) {
+  const unavailable = item.listing === "下架" ||
+    (stock.toLowerCase() === "x" && item.listing !== "上架" && !(preorderQuantity > 0));
+  const depleted = stockNum <= 0 && shopNum <= 0 && !preorderQuantity &&
+    (preorderQuantity === 0 || item.stockOutWhenEmpty || stock === "-");
+
+  if (unavailable || depleted) {
     tagKey = "SOLD OUT";
     tagText = "S☹LD OUT";
     tagBg = "#3a3a3a";
