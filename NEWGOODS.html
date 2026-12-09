@@ -315,9 +315,9 @@ function setCatalogImage(img,url,immediate=false){
   img.setAttribute('fetchpriority',immediate?'high':'auto');
   if(img.getAttribute('src')!==url)img.src=url;
 }
-// 圖片欄：同一格內以換行分隔網址；也容許網址之間的空白。
+// 圖片欄依序保留網址，以換行、空白或「、」分隔；重複圖片保留格式對應位置。
 function productPhotos(value){
-  return [...new Set(String(value||'').trim().split(/\s+/).filter(Boolean))];
+  return String(value||'').trim().split(/[、\s]+/).filter(Boolean);
 }
 function mountProductGallery(img, photos, startIndex=0){
   if(!img)return;
@@ -1218,7 +1218,11 @@ function openVariantPicker(e,variants){
       actualSize:getVariantRealSize(v,selectedSize)
     };
 
-    mountProductGallery(imgEl,selectedItem.images||productPhotos(selectedItem.img||first.img));
+    const photos=selectedItem.images||productPhotos(selectedItem.img||first.img);
+    const options=v.sizes||[];
+    // 圖片張數與格式數量相同時，依後台排列順序對應。
+    const imageIndex=options.length>1&&photos.length===options.length?Math.max(0,options.indexOf(selectedSize)):0;
+    mountProductGallery(imgEl,photos,imageIndex);
     priceEl.textContent=getDisplayPrice(selectedItem.price);
     realSizeEl.textContent=String(selectedItem.actualSize||'').replace(/^[^:：]*[:：]\s*/, '');
 
