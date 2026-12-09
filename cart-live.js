@@ -17,7 +17,7 @@ function paint(items){
 async function readQuote(){
  const before=structuredClone(current()),signature=JSON.stringify(before);
  if(!before.length)return {changed:false,blocked:false};
- const quoteFields=['catalogSheet','launchItemId','groupName','group','ipName','ip','name','role','sn','format','selectedSize','selectedColor','productMasterId','catalogRecordId','url','price','currentStatus','_cartRestockIntent','_cartIssue','_cartOriginalGroup','_cartOriginalSheet','_cartOriginalItemId'];
+ const quoteFields=['catalogSheet','launchItemId','groupName','group','ipName','ip','name','role','sn','format','selectedSize','selectedColor','variantId','variantKey','productMasterId','catalogRecordId','url','price','currentStatus','_cartRestockIntent','_cartIssue','_cartOriginalGroup','_cartOriginalSheet','_cartOriginalItemId'];
  const compact=before.map(item=>Object.fromEntries(quoteFields.filter(key=>item[key]!==undefined).map(key=>[key,item[key]])));
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
  try{

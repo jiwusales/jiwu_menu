@@ -482,7 +482,7 @@ function loadData() {
       const data = JSON.parse(t.substr(47).slice(0,-2));
 
       // 依標題名稱找出每個欄位在試算表中的實際位置
-      const HEADER_NAMES = { ip: "IP", role: "角色", type: "種類", name: "名稱", originalPrice: "原價", price: "售價", colStock: "庫存", colShop: "店面", colNonStock: "非現", status: "狀態", sn: "貨號", img: "圖片", url: "商品網址", size: "尺寸",format:"格式", note: "首圖" };
+      const HEADER_NAMES = { ip: "IP", role: "角色", type: "種類", name: "名稱", originalPrice: "原價", price: "售價", colStock: "庫存", colShop: "店面", colNonStock: "非現", status: "狀態", sn: "貨號", img: "圖片", url: "商品網址", size: "尺寸",format:"格式", launchConfig:"開團設定", note: "首圖" };
       const colLabels = (data.table.cols || []).map(c => String(c.label || "").trim());
       const COL = {};
       Object.keys(HEADER_NAMES).forEach(key => {
@@ -511,6 +511,7 @@ function loadData() {
         img:productPhotos(getV(r,COL.img)||"https://raw.githubusercontent.com/jiwusales/imgh/main/images_1350/image_885310d2.png")[0],
         url: getV(r, COL.url),
         size: getV(r, COL.size),format:getV(r, COL.format),
+        apparelOptions:jiwuApparelConfig(getV(r,COL.launchConfig)),
         note: getV(r, COL.note)
       }));
 
@@ -695,6 +696,7 @@ function jiwuActualSizeForOption(variant,option){
   return variant.realSize||'';
 }
 function jiwuSelectCatalogFormat(e,item,add){
+  if(item.apparelOptions&&!item.variantId){jiwuOpenApparelPicker(e,item);return true;}
   const variant=parseItemVariant(item),options=variant.sizes||[];
   if(String(item.selectedSize||'').trim()||!options.length)return false;
   const chosen=option=>{
@@ -835,6 +837,7 @@ function getVariantRealSize(variant, selectedSize){
 }
 
 function getVariantKey(item){
+  if(item.apparelOptions)return 'apparel|||'+String(item.launchItemId||item.url||'')+'|||'+String(item.apparelOptions.position||item.name||'');
   const v=parseItemVariant(item);
   const base=[item.ip,item.type,item.name,item.role].map(x=>String(x||'').trim()).join('|||');
   return v.sizes.length||v.colorCode ? base : base+'|||'+String(item.sn||'')+'|||'+String(item.size||'');
@@ -892,7 +895,96 @@ function getColorDotsHtml(items){
   return dots.length?`<div class="color-dots">${dots.join("")}</div>`:"";
 }
 
+function jiwuApparelColor(value){
+ const text=String(value??'').normalize('NFKC').trim();
+ return /^(?:白色?|ホワイト|WHITE)$/i.test(text)?'白':/^(?:黑色?|黒色?|ブラック|BLACK)$/i.test(text)?'黑':text;
+}
+function jiwuApparelConfig(value){try{return JSON.parse(String(value||'{}')).apparelOptions;}catch{return undefined;}}
+function jiwuApparelRows(item){
+ const options=item?.apparelOptions;
+ if(!options||!Array.isArray(options.variants)||!options.variants.length||options.variants.length>200)return [];
+ return options.variants.map(row=>({...row,variantId:String(row.variantId??row.id??'').trim(),variantKey:String(row.variantKey??'').trim(),size:String(row.size??'').normalize('NFKC').trim().toUpperCase(),color:jiwuApparelColor(row.color),code:String(row.code||row.sku||'').trim()}));
+}
+function jiwuApparelSelection(item,row){
+ const images=(Array.isArray(row.images)?row.images:[row.image]).filter(Boolean);
+ const {apparelOptions,...parent}=item;
+ return {...parent,selectedSize:row.size,selectedColor:row.color,variantId:row.variantId,variantKey:row.variantKey,sn:row.code,
+  price:String(row.price??'').trim()||String(item.price??'').trim(),originalPrice:String(row.original??''),
+  actualSize:String(row.actualSize||apparelOptions.measurements?.[row.size]||item.size||''),url:row.url||item.url,
+  ...(images.length?{images,img:images[0]}:{})};
+}
+function jiwuApparelOrderInfo(item,row){
+ const info=typeof getProductStockTag==='function'?getProductStockTag(item):getItemOrderInfo(item);
+ const local=[item.stock,item.colStock,item.colShop,item.preorderQuantity,item.colNonStock].some(value=>parseFloat(String(value??'').replace(/^v/i,''))>0);
+ if(row?.available!==false||item.paused||local)return info;
+ const style=typeof STOCK_STYLES!=='undefined'?STOCK_STYLES['SOLD OUT']:null;
+ return {...info,tagKey:'SOLD OUT',tagText:'S☹LD OUT',tagBg:style?.bg||'#3a3a3a',tagColor:style?.color||'#fff'};
+}
+function jiwuOpenApparelPicker(event,item){
+ event?.stopPropagation();
+ const rows=jiwuApparelRows(item);
+ if(!rows.length)return false;
+ const options=item.apparelOptions,unique=values=>[...new Set(values.filter(Boolean))];
+ const sizes=unique([...(options.sizes||[]).map(value=>String(value).normalize('NFKC').trim().toUpperCase()),...rows.map(row=>row.size)]);
+ const colors=unique([...(options.colors||[]).map(jiwuApparelColor),...rows.map(row=>row.color)]);
+ const first=rows.find(row=>row.available!==false)||rows[0];
+ let selectedSize=first.size,selectedColor=first.color,chosen=null,chosenInfo=null;
+ const overlay=document.createElement('div');overlay.className='variant-overlay';
+ overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');overlay.setAttribute('aria-label','選擇尺寸與顏色');
+ overlay.innerHTML=`<div class="variant-card">
+  <div class="variant-stock" data-apparel-stock style="display:none"></div>
+  <button type="button" class="variant-close" aria-label="關閉">✕</button>
+  <img data-apparel-image src="${jiwuSpecEscape(fastImg(item.img||''))}" alt="${jiwuSpecEscape(item.name||'')}">
+  <div class="variant-name">${formatName(item.name)}</div>
+  <div class="variant-price" data-apparel-price></div>
+  <div class="variant-section" data-apparel-size-row><div class="variant-label">尺寸</div><div class="variant-options" data-apparel-sizes></div></div>
+  <div class="variant-section" data-apparel-color-row><div class="variant-label">顏色</div><div class="variant-options" data-apparel-colors></div></div>
+  <div class="variant-real-size" data-apparel-measurement style="white-space:pre-wrap"></div>
+  <div data-apparel-message role="status" style="font-size:12px;color:#777;margin-bottom:8px"></div>
+  <button type="button" class="variant-add" data-apparel-add>加入購物車</button>
+ </div>`;
+ const find=selector=>overlay.querySelector(selector),image=find('[data-apparel-image]'),add=find('[data-apparel-add]');
+ const sizeBox=find('[data-apparel-sizes]'),colorBox=find('[data-apparel-colors]');
+ const exact=(size,color)=>rows.filter(row=>row.size===size&&row.color===color);
+ const paint=()=>{
+  sizeBox.querySelectorAll('button').forEach(button=>button.classList.toggle('active',button.dataset.apparelSize===selectedSize));
+  colorBox.querySelectorAll('button').forEach(button=>{
+   button.disabled=exact(selectedSize,button.dataset.apparelColor).length!==1;
+   button.classList.toggle('active',button.dataset.apparelColor===selectedColor);
+  });
+  const matches=exact(selectedSize,selectedColor),row=matches.length===1?matches[0]:null;
+  chosen=row?jiwuApparelSelection(item,row):null;
+  const validPrice=chosen&&/^\d+(?:\.\d+)?$/.test(chosen.price)&&Number(chosen.price)>0;
+  const validIdentity=row&&row.variantId&&row.code;
+  add.disabled=!chosen||!validPrice||!validIdentity||!!item.paused;
+  find('[data-apparel-message]').textContent=!row?'請選擇這個尺寸可用的顏色':!validIdentity?'這個規格暫時無法確認':!validPrice?'此規格尚未設定售價':item.paused?'暫停收單':'';
+  if(!row){find('[data-apparel-price]').textContent='';return;}
+  chosenInfo=jiwuApparelOrderInfo(chosen,row);
+  const stock=find('[data-apparel-stock]'),show=chosenInfo.tagKey&&CONFIG.VISIBLE_STOCK_TAGS.includes(chosenInfo.tagKey);
+  stock.style.display=show?'flex':'none';stock.textContent=chosenInfo.tagText||'';stock.style.background=chosenInfo.tagBg;stock.style.color=chosenInfo.tagColor;
+  add.textContent=item.paused?'暫停收單':chosenInfo.tagKey==='SOLD OUT'?'補貨登記':'加入購物車';
+  find('[data-apparel-price]').textContent=getDisplayPrice(chosen.price);
+  find('[data-apparel-measurement]').textContent=chosen.actualSize+(options.measurementUnit==='cm'&&!/cm|公分/i.test(chosen.actualSize)?' cm':'');
+  mountProductGallery(image,chosen.images||productPhotos(chosen.img||item.img),0);
+ };
+ sizes.forEach(size=>{
+  const button=document.createElement('button');button.type='button';button.className='variant-option';button.dataset.apparelSize=size;button.textContent=size;
+  button.disabled=!rows.some(row=>row.size===size);
+  button.onclick=event=>{event.stopPropagation();if(button.disabled)return;selectedSize=size;if(exact(size,selectedColor).length!==1)selectedColor=colors.length===1&&exact(size,colors[0]).length===1?colors[0]:'';paint();};sizeBox.append(button);
+ });
+ colors.forEach(color=>{
+  const button=document.createElement('button');button.type='button';button.className='variant-option';button.dataset.apparelColor=color;button.textContent=color;
+  button.onclick=event=>{event.stopPropagation();if(button.disabled)return;selectedColor=color;paint();};colorBox.append(button);
+ });
+ find('[data-apparel-color-row]').hidden=colors.length<2;
+ add.onclick=event=>{event.stopPropagation();if(add.disabled||!chosen)return;addToCart(event,chosen,chosenInfo.tagText||'預訂',chosenInfo.tagBg,chosenInfo.tagColor);overlay.remove();};
+ find('.variant-close').onclick=()=>overlay.remove();overlay.onclick=event=>{if(event.target===overlay)overlay.remove();};
+ paint();document.body.append(overlay);return true;
+}
+
 function openVariantPicker(e,variants){
+  const apparel=variants.filter(item=>item.apparelOptions);
+  if(apparel.length){if(apparel.length===1)jiwuOpenApparelPicker(e,apparel[0]);return;}
   if(e)e.stopPropagation();
 
   const available=variants.filter(canAddItem);
@@ -1523,6 +1615,7 @@ function createCard(variants,sectionColor=""){
 
   const parsedItem=parseItemVariant(item);
   const isVariant=
+    !!item.apparelOptions||
     variants.length>1||
     parsedItem.sizes.length>0||
     !!parsedItem.colorCode;
