@@ -1424,9 +1424,12 @@ function renderItems() {
   }
 
   if (!isFilterMode && !selectedRole) {
-    const orderedGroups=[];
-    filteredItems.forEach(item=>{const last=orderedGroups[orderedGroups.length-1];if(last&&last.role===item.role)last.items.push(item);else orderedGroups.push({role:item.role,items:[item]});});
-    orderedGroups.forEach(({role:cat,items:catItems}) => {
+    const itemsByRole = new Map();
+    filteredItems.forEach(item => {
+      if (!itemsByRole.has(item.role)) itemsByRole.set(item.role, []);
+      itemsByRole.get(item.role).push(item);
+    });
+    itemsByRole.forEach((catItems, cat) => {
       const div = document.createElement('div');
       div.className = 'type-divider'; if(!document.getElementById(cat))div.id = cat; div.textContent = cat;
       container.appendChild(div);
