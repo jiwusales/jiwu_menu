@@ -1164,9 +1164,8 @@ function jiwuOpenApparelPicker(event,item,sourceCards=[item]){
   });
   const matches=exact(selectedSize,selectedColor),row=matches.length===1?matches[0]:null;
   chosen=row?jiwuApparelSelection(item,row):null;
-  const validPrice=chosen&&/^\d+(?:\.\d+)?$/.test(chosen.price)&&Number(chosen.price)>0;
   const validIdentity=row&&row.variantId&&row.code;
-  add.disabled=!chosen||!validPrice||!validIdentity||!!chosen.paused;
+  add.disabled=!chosen||!validIdentity||!canAddItem(chosen);
   find('[data-apparel-message]').textContent=!row?'請選擇這個尺寸可用的顏色':!validIdentity?'這個規格暫時無法確認':chosen.paused?'暫停收單':'';
   if(!row){find('[data-apparel-price]').textContent='';return;}
   chosenInfo=jiwuApparelOrderInfo(chosen,row);
