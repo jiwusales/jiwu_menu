@@ -616,6 +616,11 @@ function jiwuCatalogSpecHtml(items){
   const rows=Array.isArray(items)?items:[items];
   const formats=[...new Set(rows.filter(jiwuIsApparel).flatMap(item=>{
     const variant=parseItemVariant(item);
+    const apparelRows=jiwuApparelRows(item);
+    if(apparelRows.length){
+      const normalize=size=>String(size??'').normalize('NFKC').trim().toUpperCase().replace(/^2XL$/,'XXL');
+      return [...new Set([...(variant.sizes||[]),...apparelRows.map(row=>row.size)].map(normalize).filter(Boolean))];
+    }
     if(variant.sizes?.length)return variant.sizes;
     const diameter=jiwuCatalogApparelDiameter(item?.size);
     return diameter.formats.length?diameter.formats:jiwuFormatOptions(jiwuSplitProductSpec(item?.size,item?.format).format);
