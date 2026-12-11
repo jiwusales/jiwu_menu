@@ -1621,7 +1621,7 @@ function createCard(variants,sectionColor=""){
     variants.length>1||
     parsedItem.sizes.length>0||
     !!parsedItem.colorCode;
-  const sizeHtml=jiwuCatalogSpecHtml(variants);
+  const sizeHtml=variants.some(jiwuIsTalkingApparel)?'':jiwuCatalogSpecHtml(variants);
   const hiddenRoles=["三小隻","其他角色","綜合角色","水族","動物","食物"];
   const role=String(item.role||"").trim();
   const displayName=ugDisplayName(item);
