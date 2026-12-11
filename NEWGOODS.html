@@ -1944,7 +1944,7 @@ function createCard(variants,sectionColor=""){
     parsedItem.sizes.length>0||
     !!parsedItem.colorCode||
     (jiwuIsApparel(item)&&!!parsedItem.realSize);
-  const sizeHtml=jiwuCatalogSpecHtml(variants);
+  const sizeHtml=variants.some(jiwuIsTalkingApparel)?'':jiwuCatalogSpecHtml(variants);
   const hiddenRoles=["其他角色","綜合角色","水族","動物","食物"];
   const role=String(item.role||"").trim();
   const displayName=item.name+(role&&!hiddenRoles.includes(role)?` ${role}`:"");
