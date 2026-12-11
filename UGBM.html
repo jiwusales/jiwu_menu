@@ -826,12 +826,30 @@ function getVariantDisplay(item){
 function getCartVariantTags(item){
   const size=String(item.selectedSize||"").trim();
   const color=String(item.selectedColor||"").trim();
+  if(item.apparelSwatch)return (size?`<span class="cart-variant-tag">${jiwuSpecEscape(size)}</span>`:'')+(color?`<span class="color-dot" style="${jiwuApparelSwatchStyle(item.selectedColorHex)}" aria-label="${jiwuSpecEscape(color)}"></span>`:'');
   return [size,color].filter(Boolean).map(x=>`<span class="cart-variant-tag">${jiwuSpecEscape(x)}</span>`).join("");
 }
 
 function jiwuApparelHex(value){
- const text=String(value??'').normalize('NFKC').trim().replace(/^#/,'');
- return /^(?:[\da-f]{3}|[\da-f]{6})$/i.test(text)?'#'+text.toUpperCase():'';
+ const parts=String(value??'').normalize('NFKC').trim().split(/\s*\+\s*|\s+/).filter(Boolean);
+ if(!parts.length||parts.length>2||!parts.every(part=>/^#?(?:[\da-f]{3}|[\da-f]{6})$/i.test(part)))return '';
+ return parts.map(part=>'#'+part.replace(/^#/,'').toUpperCase()).join('+');
+}
+function jiwuApparelSwatch(value){
+ const colors=jiwuApparelHex(value).split('+').filter(Boolean);
+ const light=color=>{
+  let hex=color.slice(1);if(hex.length===3)hex=[...hex].map(c=>c+c).join('');
+  const rgb=[0,2,4].map(i=>parseInt(hex.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
+  return rgb[0]*.2126+rgb[1]*.7152+rgb[2]*.0722>=.46;
+ };
+ return {background:colors.length===2?'linear-gradient(45deg, '+colors[0]+' 0 50%, '+colors[1]+' 50% 100%)':colors[0]||'#bbb',border:colors.some(light)?'1px solid #565656':'0'};
+}
+function jiwuApparelSwatchStyle(value){const s=jiwuApparelSwatch(value);return 'background:'+s.background+';border:'+s.border;}
+function jiwuTalkingDisplayPreference(item,color){
+ try{if(new URL(item.url).origin!=='https://odm-shop.talking.design')return null;}catch{return null;}
+ const palette={白:{name:'白',hex:'#EEEFF1'},常春藤綠:{name:'墨綠',hex:'#3F4E3F'},藏青:{name:'藏青',hex:'#2C2C49'},酒紅:{name:'酒紅',hex:'#500F14'},深棕:{name:'咖啡',hex:'#3F2411'},米白:{name:'淺黃',hex:'#DACFB1'},混灰:{name:'淺灰',hex:'#BDC1CC'},黑:{name:'黑',hex:'#292929'},酸洗藍:{name:'灰藍',hex:'#7A8BA4'}};
+ const aliases={ホワイト:'白',アイビーグリーン:'常春藤綠',ネイビー:'藏青',バーガンディ:'酒紅',ダークブラウン:'深棕',ナチュラル:'米白',ミックスグレー:'混灰',ブラック:'黑',アシッドブルー:'酸洗藍'};
+ return Object.hasOwn(palette,aliases[color]||color)?palette[aliases[color]||color]:null;
 }
 function getColorDotsHtml(items){
   const seen=new Set();
@@ -865,7 +883,7 @@ function getColorDotsHtml(items){
   const apparelRows=items.flatMap(jiwuApparelRows),apparelColors=new Set(apparelRows.map(row=>row.color).filter(Boolean));
   for(const row of apparelColors.size>1?apparelRows:[]){
    const key=row.colorHex.toLowerCase();if(!key||seen.has(key))continue;seen.add(key);
-   dots.push(`<span class="color-dot" style="background:${row.colorHex};border:1px solid #bbb" title="${jiwuSpecEscape(row.colorLabel||row.color||row.colorHex)}"></span>`);
+   dots.push(`<span class="color-dot" style="${jiwuApparelSwatchStyle(row.colorHex)}"></span>`);
   }
   return dots.length?`<div class="color-dots">${dots.join("")}</div>`:"";
 }
@@ -880,15 +898,16 @@ function jiwuApparelRows(item){
  if(!options||!Array.isArray(options.variants)||!options.variants.length||options.variants.length>200)return [];
  return options.variants.map(row=>{const key=String(row.color??'').trim(),presentation=Object.hasOwn(options.colorPresentation||{},key)?options.colorPresentation[key]:null;
  const colorImages=options.variants.filter(v=>String(v.color??'').trim()===key).flatMap(v=>[...(Array.isArray(v.images)?v.images:[]),v.image]);
+ const pref=jiwuTalkingDisplayPreference(item,key);
  const selectedImage=[presentation?.image,...colorImages].map(value=>String(value??'').trim()).find(value=>/^https?:\/\//i.test(value));
  const images=selectedImage?[selectedImage,...(Array.isArray(row.images)?row.images:[]).filter(url=>url!==selectedImage)]:row.images;
- return {...row,images,colorLabel:String(presentation?.name||row.colorLabel||'').trim(),colorHex:jiwuApparelHex(presentation?.hex||row.colorHex),variantId:String(row.variantId??row.id??'').trim(),variantKey:String(row.variantKey??'').trim(),size:String(row.size??'').normalize('NFKC').trim().toUpperCase(),color:jiwuApparelColor(row.color),code:String(row.code||row.sku||'').trim()};});
+ return {...row,images,colorLabel:String(presentation?.name||row.colorLabel||pref?.name||'').trim(),colorHex:jiwuApparelHex(presentation?.hex??row.colorHex??pref?.hex),variantId:String(row.variantId??row.id??'').trim(),variantKey:String(row.variantKey??'').trim(),size:String(row.size??'').normalize('NFKC').trim().toUpperCase(),color:jiwuApparelColor(row.color),code:String(row.code||row.sku||'').trim()};});
 }
 function jiwuApparelSelection(item,row){
  const images=(Array.isArray(row.images)?row.images:[row.image]).filter(Boolean);
  item=row.sourceCard||item;
  const {apparelOptions,...parent}=item;
- return {...parent,selectedSize:row.size,selectedColor:row.color,variantId:row.variantId,variantKey:row.variantKey,sn:row.code,
+ return {...parent,selectedSize:row.size,selectedColor:row.colorLabel||row.color,selectedColorHex:row.colorHex,apparelSwatch:true,variantId:row.variantId,variantKey:row.variantKey,sn:row.code,
   price:String(row.price??'').trim()||String(item.price??'').trim(),originalPrice:String(row.original??''),
   actualSize:String(row.actualSize||apparelOptions.measurements?.[row.size]||item.size||''),url:row.url||item.url,
   ...(images.length?{images,img:images[0]}:{})};
@@ -919,7 +938,7 @@ function jiwuOpenApparelPicker(event,item,sourceCards=[item]){
   <div class="variant-price" data-apparel-price></div>
   <div class="variant-section" data-apparel-size-row><div class="variant-label">尺寸</div><div class="variant-options" data-apparel-sizes></div></div>
   <div class="variant-section" data-apparel-color-row><div class="variant-label">顏色</div><div class="variant-options" data-apparel-colors></div></div>
-  <div class="variant-real-size" data-apparel-measurement style="white-space:pre-wrap"></div>
+  <div class="variant-real-size" data-apparel-measurement style="white-space:pre-wrap;margin-top:5px"></div>
   <div data-apparel-message role="status" style="font-size:12px;color:#777;margin-bottom:8px"></div>
   <button type="button" class="variant-add" data-apparel-add>加入購物車</button>
  </div>`;
@@ -937,7 +956,7 @@ function jiwuOpenApparelPicker(event,item,sourceCards=[item]){
   const validPrice=chosen&&/^\d+(?:\.\d+)?$/.test(chosen.price)&&Number(chosen.price)>0;
   const validIdentity=row&&row.variantId&&row.code;
   add.disabled=!chosen||!validPrice||!validIdentity||!!chosen.paused;
-  find('[data-apparel-message]').textContent=!row?'請選擇這個尺寸可用的顏色':!validIdentity?'這個規格暫時無法確認':!validPrice?'此規格尚未設定售價':chosen.paused?'暫停收單':'';
+  find('[data-apparel-message]').textContent=!row?'請選擇這個尺寸可用的顏色':!validIdentity?'這個規格暫時無法確認':chosen.paused?'暫停收單':'';
   if(!row){find('[data-apparel-price]').textContent='';return;}
   chosenInfo=jiwuApparelOrderInfo(chosen,row);
   const stock=find('[data-apparel-stock]'),show=chosenInfo.tagKey&&CONFIG.VISIBLE_STOCK_TAGS.includes(chosenInfo.tagKey);
@@ -956,7 +975,7 @@ function jiwuOpenApparelPicker(event,item,sourceCards=[item]){
   const button=document.createElement('button');button.type='button';button.className='variant-option';button.dataset.apparelColor=color;
   const hex=rows.find(row=>row.color===color&&row.colorHex)?.colorHex;
   const label=rows.find(row=>row.color===color&&row.colorLabel)?.colorLabel||color;
-  if(hex){const dot=document.createElement('span');dot.className='color-dot';dot.style.backgroundColor=hex;dot.style.border='1px solid #bbb';button.append(dot);button.setAttribute('aria-label',label||hex);button.title=label||hex;}else button.textContent=label;
+  const dot=document.createElement('span'), swatch=jiwuApparelSwatch(hex);dot.className='color-dot';dot.style.background=swatch.background;dot.style.border=swatch.border;dot.style.width='20px';dot.style.height='20px';button.style.cssText='display:inline-flex;align-items:center;justify-content:center;min-width:30px;min-height:30px;padding:3px;border-radius:50%';button.append(dot);button.setAttribute('aria-label',label||hex);
   button.onclick=event=>{event.stopPropagation();if(button.disabled)return;selectedColor=color;paint();};colorBox.append(button);
  });
  find('[data-apparel-color-row]').hidden=colors.length<2;
