@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
-<script src="jiwu-image-gateway.js?v=20261212-1" data-refresh></script>
+<script src="jiwu-image-gateway.js?v=20261212-public-1" data-refresh></script>
 <script id="jiwu-maintenance-schedule">
 (() => {
   const end = Date.parse('2026-12-05T12:00:00+08:00');
@@ -156,7 +156,7 @@ const data=JSON.parse(t.substr(47).slice(0,-2)),H={group:"團名",role:"角色",
 Object.keys(H).forEach(k=>C[k]=labels.indexOf(H[k]));
 const v=(r,i)=>i===-1||!r.c||!r.c[i]?"":String(r.c[i].v??r.c[i].f??"").trim();
 let g="",banner="",color="",note="";groupSettings={};
-const raw=data.table.rows.map(r=>{const rg=v(r,C.group);if(rg){g=rg;banner=v(r,C.banner)||banner;color=v(r,C.color)||color;note=v(r,C.groupNote)||note;groupSettings[g]={banner,color,note}}return{group:g,role:v(r,C.role)||" ",name:v(r,C.name),originalPrice:v(r,C.originalPrice),price:v(r,C.price),stock:v(r,C.stock),launchItemId:v(r,C.launchItemId),status:v(r,C.status),sn:v(r,C.sn),img:v(r,C.img)||"https://img88.jiwusales.workers.dev/media/images_1350/image_885310d2.png",url:v(r,C.url),size:v(r,C.size),format:v(r,C.format),productNote:v(r,C.productNote)}});
+const raw=data.table.rows.map(r=>{const rg=v(r,C.group);if(rg){g=rg;banner=v(r,C.banner)||banner;color=v(r,C.color)||color;note=v(r,C.groupNote)||note;groupSettings[g]={banner,color,note}}return{group:g,role:v(r,C.role)||" ",name:v(r,C.name),originalPrice:v(r,C.originalPrice),price:v(r,C.price),stock:v(r,C.stock),launchItemId:v(r,C.launchItemId),status:v(r,C.status),sn:v(r,C.sn),img:v(r,C.img)||"https://raw.githubusercontent.com/jiwusales/imgh/main/images_1350/image_885310d2.png",url:v(r,C.url),size:v(r,C.size),format:v(r,C.format),productNote:v(r,C.productNote)}});
 allItems=raw.filter(i=>i.group&&String(i.name).trim());
 allGroups=[...new Set(allItems.map(i=>i.group))];
 const ug=getUrlGroup();selectedGroup=allGroups.includes(ug)?ug:allGroups[0];

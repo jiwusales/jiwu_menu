@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-Hant">
 <head>
-<script src="jiwu-image-gateway.js?v=20261212-1"></script>
+<script src="jiwu-image-gateway.js?v=20261212-public-1"></script>
 <script id="jiwu-maintenance-schedule">
 (() => {
   const end = Date.parse('2026-12-05T12:00:00+08:00');
@@ -61,14 +61,14 @@ window.jiwuErrorText=function(error,kind){
 </head>
 <body>
 <main class="shell" id="app">
-  <header class="siteHeader"><div class="siteTitle"><img src="https://img88.jiwusales.workers.dev/media/images_1350/icon_9a717cff.png" alt="">JIWU團務進度表</div></header>
+  <header class="siteHeader"><div class="siteTitle"><img src="https://raw.githubusercontent.com/jiwusales/imgh/main/images_1350/icon_9a717cff.png" alt="">JIWU團務進度表</div></header>
   <nav class="filters" id="filters" aria-label="IP 分類"></nav>
   <div class="syncInfo" role="status"><span id="syncText">首次同步資料中…</span><button type="button" id="syncRetry" onclick="load()" hidden>重試</button></div>
   <section class="grid" id="activeGrid" aria-label="團務資料"><div class="skeleton" aria-hidden="true"></div><div class="skeleton" aria-hidden="true"></div><div class="skeleton" aria-hidden="true"></div><div class="skeleton" aria-hidden="true"></div><div class="skeleton" aria-hidden="true"></div><div class="skeleton" aria-hidden="true"></div></section><section id="completeSection" hidden><h2 class="complete">開團考古區</h2><div class="grid" id="completeGrid"></div></section>
 </main>
 <script>
 const API_URL='https://jiwu-mac-relay.jiwusales.workers.dev/functions/v1/jiwu-public';
-const FALLBACK='https://img88.jiwusales.workers.dev/media/images/img_20260927162319_04b00fa2.png';
+const FALLBACK='https://raw.githubusercontent.com/jiwusales/imgh/main/images/img_20260927162319_04b00fa2.png';
 const CATEGORY_ORDER=['吉伊&白熊','寶可夢','三麗鷗','海綿寶寶','綜合IP','鬼滅之刃','呪術廻戦','鏈鋸人','坂本日常','銀魂','薰香','冰之城牆&相反','綜合動漫'];
 let data={entries:[],categories:[]},filter='全部';
 const esc=value=>String(value??'').replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));
