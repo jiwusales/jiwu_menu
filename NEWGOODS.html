@@ -20,8 +20,9 @@
 </script>
 <!-- JIWU_FAILOVER:BEGIN -->
 <script id="jiwu-failover-config">window.JIWU_FAILOVER_CONFIG={"primaryOrigin":"https://jiwu-mac-relay.jiwusales.workers.dev","backupOrigin":"https://jiwu-api.eu1.netbird.services","preferredRoute":"primary","publicReadTimeoutMs":45000};</script>
-<script id="jiwu-failover-transport" src="jiwu-transport.js?v=20261108-public-read-1"></script>
+<script id="jiwu-failover-transport" src="jiwu-transport.js?v=20261213-catalog-recovery-1"></script>
 <!-- JIWU_FAILOVER:END -->
+<script src="catalog-reader.js?v=20261213-catalog-recovery-1"></script>
 
 <script id="jiwu-friendly-errors">
 // Display wording only: original errors remain available to retry/offline logic.
@@ -65,7 +66,7 @@ const CONFIG={
   DEPLOY_URL:"https://jiwu-mac-relay.jiwusales.workers.dev/functions/v1/jiwu-public",
   VISIBLE_STOCK_TAGS:["現貨","預購","SOLD OUT","暫停收單"]
 };
-async function requestGroupResource(url,type,timeout=60000){
+async function requestGroupResource(url,type,timeout=105000){
   const controller=typeof AbortController==='function'?new AbortController():null;
   let timer;
   const expired=new Promise((resolve,reject)=>{
@@ -74,7 +75,7 @@ async function requestGroupResource(url,type,timeout=60000){
       reject(error);if(controller)controller.abort();
     },timeout);
   });
-  const pending=Promise.resolve().then(()=>fetch(url,controller?{signal:controller.signal}:{})).then(response=>
+  const pending=Promise.resolve().then(()=>(type==='text'?jiwuReadCatalog:fetch)(url,controller?{signal:controller.signal}:{})).then(response=>
     response[type]().then(data=>({response,data}))
   );
   // 期限涵蓋下載回應內容；舊 WebView 沒有 AbortController 時也會結束等待。
@@ -259,7 +260,7 @@ body{font-family:Arial,sans-serif;background:#f9f9f9;margin:0;padding:0;color:va
 
 <div id="card-container">
   <div id="banner-wrapper"></div>
-  <div id="items-wrapper"><p role="status">商品載入中…</p></div>
+  <div id="items-wrapper"><p role="status" data-jiwu-wait style="text-align:center;padding:24px 12px">商品載入中…</p></div>
 </div>
 
 <div id="cart-trigger">
@@ -475,7 +476,7 @@ function showGroupLoadError(error){
   box.appendChild(message);box.appendChild(retry);console.error(error);
 }
 function loadData(){
-  const box=document.getElementById('items-wrapper');box.innerHTML='<p role="status">商品載入中…</p>';
+  const box=document.getElementById('items-wrapper');box.innerHTML='<p role="status" data-jiwu-wait style="text-align:center;padding:24px 12px">商品載入中…</p>';
   const url=`https://jiwu-mac-relay.jiwusales.workers.dev/functions/v1/jiwu-public?format=gviz&sheet=${encodeURIComponent(CONFIG.SHEET_NAME)}`;
 
   const pending=initialCatalogDataRequest;initialCatalogDataRequest=null;

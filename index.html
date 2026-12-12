@@ -18,8 +18,9 @@
 </script>
 <!-- JIWU_FAILOVER:BEGIN -->
 <script id="jiwu-failover-config">window.JIWU_FAILOVER_CONFIG={"primaryOrigin":"https://jiwu-mac-relay.jiwusales.workers.dev","backupOrigin":"https://jiwu-api.eu1.netbird.services","preferredRoute":"primary"};</script>
-<script id="jiwu-failover-transport" src="jiwu-transport.js?v=20261107-failover-3"></script>
+<script id="jiwu-failover-transport" src="jiwu-transport.js?v=20261213-catalog-recovery-1"></script>
 <!-- JIWU_FAILOVER:END -->
+<script src="catalog-reader.js?v=20261213-catalog-recovery-1"></script>
 
 <script id="jiwu-friendly-errors">
 // Display wording only: original errors remain available to retry/offline logic.
@@ -50,7 +51,7 @@ window.jiwuErrorText=function(error,kind){
   
 <script>
 // 首頁開團資料與圖片並行下載。
-const homeCatalogRequest=fetch('https://jiwu-mac-relay.jiwusales.workers.dev/functions/v1/jiwu-public?sheet=最新開團',{cache:'no-store'})
+const homeCatalogRequest=jiwuReadCatalog('https://jiwu-mac-relay.jiwusales.workers.dev/functions/v1/jiwu-public?sheet=最新開團',{cache:'no-store'})
   .then(response=>{if(!response.ok)throw new Error('資料暫時逃跑ㄌ，小法師捕捉中請稍等(๑⁼̴̀д⁼̴́๑)');return response.json();});
 homeCatalogRequest.catch(()=>{});
 </script>
@@ -106,7 +107,7 @@ homeCatalogRequest.catch(()=>{});
 <div class="carousel-shell">
   <button class="carousel-arrow carousel-prev" id="carousel-prev" type="button" aria-label="上一頁">‹</button>
   <div class="carousel-wrapper" id="scroll-wrapper">
-    <div class="carousel" id="carousel-inner"></div>
+    <div class="carousel" id="carousel-inner"><div class="carousel-message" role="status" data-jiwu-wait>開團資料載入中…</div></div>
   </div>
   <button class="carousel-arrow carousel-next" id="carousel-next" type="button" aria-label="下一頁">›</button>
 </div>
@@ -319,7 +320,7 @@ homeCatalogRequest.catch(()=>{});
       const message=document.createElement('div');
       message.className='carousel-message';
       message.textContent='資料暫時逃跑ㄌ，小法師捕捉中請稍等(๑⁼̴̀д⁼̴́๑)';
-      inner.replaceChildren(message);
+      inner.replaceChildren(message);jiwuCatalogError(message);
     }
   }
 

@@ -18,8 +18,9 @@
 </script>
 <!-- JIWU_FAILOVER:BEGIN -->
 <script id="jiwu-failover-config">window.JIWU_FAILOVER_CONFIG={"primaryOrigin":"https://jiwu-mac-relay.jiwusales.workers.dev","backupOrigin":"https://jiwu-api.eu1.netbird.services","preferredRoute":"primary"};</script>
-<script id="jiwu-failover-transport" src="jiwu-transport.js?v=20261107-failover-3"></script>
+<script id="jiwu-failover-transport" src="jiwu-transport.js?v=20261213-catalog-recovery-1"></script>
 <!-- JIWU_FAILOVER:END -->
+<script src="catalog-reader.js?v=20261213-catalog-recovery-1"></script>
 
 <script id="jiwu-friendly-errors">
 // Display wording only: original errors remain available to retry/offline logic.
@@ -73,7 +74,7 @@ window.jiwuErrorText=function(error,kind){
       ROLE_BORDER_COLORS: {}
     };
   // 商品資料先下載，不等待選單、QR 圖與其他頁面圖片。
-const catalogDataRequest=fetch(`${CONFIG.DEPLOY_URL}?format=json&sheet=${encodeURIComponent(CONFIG.SHEET_NAME)}`,{cache:'no-store'})
+const catalogDataRequest=jiwuReadCatalog(`${CONFIG.DEPLOY_URL}?format=json&sheet=${encodeURIComponent(CONFIG.SHEET_NAME)}`,{cache:'no-store'})
   .then(response=>{if(!response.ok)throw new Error('資料暫時逃跑ㄌ，小法師捕捉中請稍等(๑⁼̴̀д⁼̴́๑)');return response.json();});
 catalogDataRequest.catch(()=>{});
 </script>
@@ -330,7 +331,7 @@ catalogDataRequest.catch(()=>{});
 
   <div id="card-container">
     <div id="banner-wrapper"></div>
-    <div id="items-wrapper"></div>
+    <div id="items-wrapper"><p role="status" data-jiwu-wait style="text-align:center;padding:24px 12px">商品載入中…</p></div>
   </div>
 
   <div id="cart-trigger">
@@ -506,7 +507,7 @@ async function loadData() {
     renderBanner(allItems.map(item=>item.note).find(value=>/^https?:\/\//i.test(String(value||''))) || '');
     renderSideMenu(); renderRoleNav(); renderFilters(); renderItems(); updateCartUI();
   } catch (error) {
-    document.getElementById('items-wrapper').textContent = '資料暫時逃跑ㄌ，小法師捕捉中請稍等(๑⁼̴̀д⁼̴́๑)';
+    jiwuCatalogError();
     console.error(error);
   }
 }

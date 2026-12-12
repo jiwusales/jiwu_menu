@@ -18,7 +18,7 @@
 </script>
 <!-- JIWU_FAILOVER:BEGIN -->
 <script id="jiwu-failover-config">window.JIWU_FAILOVER_CONFIG={"primaryOrigin":"https://jiwu-mac-relay.jiwusales.workers.dev","backupOrigin":"https://jiwu-api.eu1.netbird.services","preferredRoute":"primary"};</script>
-<script id="jiwu-failover-transport" src="jiwu-transport.js?v=20261107-failover-3"></script>
+<script id="jiwu-failover-transport" src="jiwu-transport.js?v=20261213-catalog-recovery-1"></script>
 <!-- JIWU_FAILOVER:END -->
 
 <script id="jiwu-friendly-errors">
@@ -83,7 +83,7 @@ function restoreCache(){
 }
 async function request(action,params={}){
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),25000);
- try{const response=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action,...params}),signal:controller.signal});if(!response.ok)throw new Error('連線失敗（'+response.status+'）');const result=await response.json();if(!result.ok)throw new Error(result.error||'讀取失敗');return result;}
+ try{const response=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...params}),signal:controller.signal});if(!response.ok)throw new Error('連線失敗（'+response.status+'）');const result=await response.json();if(!result.ok)throw new Error(result.error||'讀取失敗');return result;}
  catch(error){if(error.name==='AbortError')throw new Error('連線逾時，請稍後重試');throw error;}finally{clearTimeout(timer);}
 }
 async function load(){

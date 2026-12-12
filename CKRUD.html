@@ -18,8 +18,9 @@
 </script>
 <!-- JIWU_FAILOVER:BEGIN -->
 <script id="jiwu-failover-config">window.JIWU_FAILOVER_CONFIG={"primaryOrigin":"https://jiwu-mac-relay.jiwusales.workers.dev","backupOrigin":"https://jiwu-api.eu1.netbird.services","preferredRoute":"primary"};</script>
-<script id="jiwu-failover-transport" src="jiwu-transport.js?v=20261107-failover-3"></script>
+<script id="jiwu-failover-transport" src="jiwu-transport.js?v=20261213-catalog-recovery-1"></script>
 <!-- JIWU_FAILOVER:END -->
+<script src="catalog-reader.js?v=20261213-catalog-recovery-1"></script>
 
 <script id="jiwu-friendly-errors">
 // Display wording only: original errors remain available to retry/offline logic.
@@ -89,7 +90,7 @@ window.jiwuErrorText=function(error,kind){
     };
     // 商品資料先下載，不等待選單、QR 圖與其他頁面圖片。
     function requestCatalogData(cache = "default") {
-      return fetch(`${CONFIG.DEPLOY_URL}?format=gviz&sheet=${encodeURIComponent(CONFIG.SHEET_NAME)}`, {cache})
+      return (cache==="default"?jiwuReadCatalog:fetch)(`${CONFIG.DEPLOY_URL}?format=gviz&sheet=${encodeURIComponent(CONFIG.SHEET_NAME)}`, {cache})
         .then(response => { if (!response.ok) throw new Error('商品目錄讀取失敗'); return response.text(); });
     }
     const catalogDataRequest = requestCatalogData();
@@ -304,7 +305,7 @@ window.jiwuErrorText=function(error,kind){
 
   <div id="card-container">
     <div id="banner-wrapper"></div>
-    <div id="items-wrapper"></div>
+    <div id="items-wrapper"><p role="status" data-jiwu-wait style="text-align:center;padding:24px 12px">商品載入中…</p></div>
   </div>
 
   <div id="cart-trigger">
@@ -387,7 +388,7 @@ function loadData() {
   return catalogDataRequest.then(data => {
     if (catalogOrderEpoch === 0) renderCatalogData(data);
   }).catch(() => {
-    if (!catalogLoaded) document.getElementById('items-wrapper').innerHTML = "資料暫時逃跑ㄌ，小法師捕捉中請稍等(๑⁼̴̀д⁼̴́๑)";
+    if (!catalogLoaded) jiwuCatalogError();
   });
 }
 

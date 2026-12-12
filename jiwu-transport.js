@@ -64,20 +64,28 @@
   for(const key of ['url','redirected','type'])try{Object.defineProperty(copy,key,{value:response[key]});}catch{}
   return copy;
  }
- async function withTimeout(request,ms,bufferMode=false){
+ async function withTimeout(request,ms,bufferMode=false,trackCatalog=false){
   if(request.signal.aborted)throw abortReason(request.signal);
   const controller=new AbortController(),onAbort=()=>controller.abort(abortReason(request.signal));
   const combined=typeof AbortSignal.any==='function'?AbortSignal.any([request.signal,controller.signal]):controller.signal;
   if(combined===controller.signal)request.signal.addEventListener('abort',onAbort,{once:true});
   const timer=ms?setTimeout(()=>controller.abort(new DOMException('Jiwu transport timeout','TimeoutError')),ms):null;
-  let reader,abortListener;
+  // A large catalog can take longer than 15 s even while data is flowing.
+  // Bound total time independently from time spent waiting for new bytes.
+  let idle,reader,abortListener;
+  function progress(){
+   if(!trackCatalog)return;
+   clearTimeout(idle);
+   idle=setTimeout(()=>controller.abort(new DOMException('Catalog stalled','TimeoutError')),25000);
+  }
+  progress();
   const cancelled=new Promise((_,reject)=>{abortListener=()=>reject(abortReason(combined));combined.addEventListener('abort',abortListener,{once:true});});
   try{
    return await Promise.race([(async()=>{
     const response=await nativeFetch(new Request(request,{...requestOptions(request),signal:combined}));
     if(!bufferMode||!response.ok||[204,205].includes(response.status))return response;
-    reader=response.body?.getReader();const chunks=[];let length=0;
-    if(reader)for(;;){const part=await reader.read();if(part.done)break;length+=part.value.length;if(length>9*1024*1024)throw Error('Jiwu response exceeds transport limit');chunks.push(part.value);}
+    progress();reader=response.body?.getReader();const chunks=[];let length=0;
+    if(reader)for(;;){const part=await reader.read();if(part.done)break;progress();length+=part.value.length;if(length>9*1024*1024)throw Error('Jiwu response exceeds transport limit');chunks.push(part.value);}
     const bytes=new Uint8Array(length);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.length;}
     const text=new TextDecoder('utf-8',{fatal:true}).decode(bytes);
     if(bufferMode==='gviz'){
@@ -87,7 +95,7 @@
     return bufferedResponse(response,bytes,request.signal);
    })(),cancelled]);
   }catch(error){reader?.cancel().catch(()=>{});request.signal.removeEventListener('abort',onAbort);throw error;}
-  finally{if(timer!==null)clearTimeout(timer);combined.removeEventListener('abort',abortListener);}
+  finally{clearTimeout(idle);if(timer!==null)clearTimeout(timer);combined.removeEventListener('abort',abortListener);}
  }
  async function prepareBody(request){
   if(request.body===null)return {body:undefined,text:null,length:0};
@@ -158,7 +166,11 @@
   if(original.signal.aborted)throw abortReason(original.signal);
   const target=selected();
   const bufferMode=policy.retry&&original.method!=='HEAD'&&!entry.asset?(entry.slug==='jiwu-public'&&entry.url.searchParams.get('format')==='gviz'?'gviz':'json'):false;
-  const attempt=(destination,timeout)=>withTimeout(requestAt(replaceOrigin(entry.url,destination),original,prepared),timeout,bufferMode);
+  const isCatalog=original.method==='GET'&&entry.slug==='jiwu-public'&&['商品庫存','最新開團','景品開團','尚未上架'].includes(entry.url.searchParams.get('sheet'));
+  const attempt=(destination,timeout)=>{
+   const trackCatalog=isCatalog&&destination===backup;
+   return withTimeout(requestAt(replaceOrigin(entry.url,destination),original,prepared),trackCatalog?90000:timeout,bufferMode,trackCatalog);
+  };
   const readBudget=destination=>policy.longRead||(destination===primary?readTimeout:policy.publicRead?publicReadTimeout:backupTimeout);
   try{
    const response=await attempt(target,policy.retry?(policy.read?readBudget(target):mutationTimeout):0);
@@ -222,5 +234,5 @@
   Object.defineProperty(JiwuWebSocket,Symbol.hasInstance,{value:value=>JiwuWebSocket.prototype.isPrototypeOf(value)||NativeWS.prototype.isPrototypeOf(value)});
   root.WebSocket=JiwuWebSocket;
  }
- root.JIWUTransport=Object.freeze({version:'20261108-public-read-1',getState:()=>({...state,preferredRoute:preferred}),resolveURL,probePrimary,probePreferred});
+ root.JIWUTransport=Object.freeze({version:'20261213-catalog-recovery-1',getState:()=>({...state,preferredRoute:preferred}),resolveURL,probePrimary,probePreferred});
 })();
