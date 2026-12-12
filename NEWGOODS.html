@@ -142,8 +142,12 @@ body{font-family:Arial,sans-serif;background:#f9f9f9;margin:0;padding:0;color:va
 #cart-trigger{position:fixed;top:88px;right:15px;width:45px;height:45px;background:#fff;border-radius:50%;display:flex;justify-content:center;align-items:center;box-shadow:0 2px 8px #0002;z-index:999;opacity:.8;cursor:move;touch-action:none;user-select:none;transition:left .3s ease,right .3s ease}
 #cart-trigger img{width:28px;height:28px;pointer-events:none}
 #cart-badge{position:absolute;top:-2px;right:-2px;background:#ff4d4f;color:#fff;font-size:10px;border-radius:50%;width:18px;height:18px;display:none;align-items:center;justify-content:center;font-weight:bold}
-#cart-panel{position:fixed;top:0;right:-300px;width:280px;height:100%;background:#fff;box-shadow:-5px 0 15px #0001;z-index:1001;transition:.3s ease;display:flex;flex-direction:column}
-#cart-panel.open{right:0}
+#cart-panel{position:fixed;top:0;right:0;transform:translateX(calc(100% + 20px));width:280px;height:100%;background:#fff;box-shadow:-5px 0 15px #0001;z-index:1001;transition:transform .16s ease-out;display:flex;flex-direction:column}
+#cart-panel.open{transform:translateX(0)}
+#cart-trigger,.variant-add,.add-btn-tag,.variant-option{touch-action:manipulation}
+#cart-feedback{position:fixed;z-index:20001;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);box-sizing:border-box;max-width:90vw;width:max-content;background:#38332f;color:white;border-radius:18px;padding:8px 16px;font-size:13px;line-height:1.4;pointer-events:none}
+#cart-feedback:empty{display:none}
+@media(prefers-reduced-motion:reduce){#cart-panel{transition:none}}
 #cart-overlay-bg{position:fixed;inset:0;background:#0006;z-index:1000;display:none}
 .cart-header{padding:12px 15px;background:var(--theme-color);color:#fff;font-weight:bold;font-size:16px;text-align:left;display:flex;justify-content:space-between;align-items:center}
 .cart-list{flex:1;overflow-y:auto;padding:10px;text-align:left}
@@ -151,7 +155,10 @@ body{font-family:Arial,sans-serif;background:#f9f9f9;margin:0;padding:0;color:va
 .cart-item img{width:45px;height:45px;object-fit:contain;border-radius:4px}
 .cart-item-info{flex:1}
 .cart-tag{display:inline-block;font-size:10px;padding:1px 6px;border-radius:4px;color:#fff;margin-bottom:3px;font-weight:bold}
-.cart-variant-tag{display:inline-block;font-size:10px;padding:1px 6px;border-radius:4px;background:#eee;color:#555;margin:0 0 3px 4px;font-weight:bold}
+.cart-tag-row{display:flex;align-items:center;flex-wrap:wrap;gap:5px}
+.cart-tag-row:not(:empty){margin-bottom:3px}
+.cart-tag-row .cart-tag{margin:0}
+.cart-variant-tag{display:inline-block;font-size:10px;padding:1px 6px;border-radius:4px;background:#eee;color:#555;margin:0;font-weight:bold}
 .color-dots{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px;width:66px;margin:3px auto 4px;min-height:12px}
 .color-dot{width:10px;height:10px;border-radius:50%;border:0;box-sizing:border-box;display:inline-block;flex:0 0 auto}
 .variant-card .color-dots{margin:4px auto 6px}
@@ -264,6 +271,7 @@ body{font-family:Arial,sans-serif;background:#f9f9f9;margin:0;padding:0;color:va
   <div id="items-wrapper"><p role="status" data-jiwu-wait style="text-align:center;padding:24px 12px">商品載入中…</p></div>
 </div>
 
+<div id="cart-feedback" role="status" aria-live="polite" aria-atomic="true"></div>
 <div id="cart-trigger">
   <img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyOCAyOCIgd2lkdGg9IjI4IiBoZWlnaHQ9IjI4IiBmaWxsPSJub25lIj4KIDxwYXRoIGQ9Ik0xLjUgMy41aDMuM2MuNyAwIDEuMy41IDEuNSAxLjJMOSAxNy41YTIgMiAwIDAgMCAyIDEuNmgxMC43TTcuMSA4aDE4LjFsLTIuMSA3LjFhMS40IDEuNCAwIDAgMS0xLjQgMUg4LjgiIHN0cm9rZT0iIzIyMiIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz4KIDxnIGZpbGw9IiMyMjIiPjxjaXJjbGUgY3g9IjExIiBjeT0iMjMuNSIgcj0iMS45Ii8+PGNpcmNsZSBjeD0iMjEiIGN5PSIyMy41IiByPSIxLjkiLz48L2c+Cjwvc3ZnPgo=" alt="cart">
   <div id="cart-badge">0</div>
@@ -695,7 +703,8 @@ function renderSideMenu(){
 }
 
 function saveCart(){
-  try{localStorage.setItem('jiwu_cart',JSON.stringify(cart));}catch(_){}
+  try{localStorage.setItem('jiwu_cart',JSON.stringify(cart));return true;}
+  catch(_){return false;}
 }
 
 // Returns complete physical groups only; [] means ambiguous/nonphysical text.
@@ -863,6 +872,21 @@ function jiwuSelectCatalogFormat(e,item,add){
 }
 
 
+let cartNoticeTimer;
+function updateCartBadge(){
+  const badge=document.getElementById('cart-badge');
+  badge.textContent=cart.length;
+  badge.style.display=cart.length?'flex':'none';
+}
+function showCartAddition(stored){
+  updateCartBadge();
+  // The hidden list is rebuilt on open. Keep an already open panel current.
+  if(document.getElementById('cart-panel').classList.contains('open'))updateCartUI();
+  const notice=document.getElementById('cart-feedback');
+  notice.textContent=stored?'已加入購物車，共 '+cart.length+' 件':'已加入本頁購物車，瀏覽器無法儲存，請勿重新整理';
+  clearTimeout(cartNoticeTimer);
+  cartNoticeTimer=setTimeout(()=>{notice.textContent='';},stored?1250:4500);
+}
 function addToCart(e,item,tagText,tagBg,tagColor){
   // New additions only; never normalize existing cart or pending payloads.
   if(jiwuSelectCatalogFormat(e,item,chosen=>{
@@ -887,8 +911,7 @@ function addToCart(e,item,tagText,tagBg,tagColor){
     tagColor
   });
 
-  saveCart();
-  updateCartUI();
+  showCartAddition(saveCart());
 
   if(e&&e.target){
     const btn=e.target;
@@ -1139,7 +1162,6 @@ function getVariantDisplay(item){
 function getCartVariantTags(item){
   const size=String(item.selectedSize||"").trim();
   const color=String(item.selectedColor||"").trim();
-  if(item.apparelSwatch)return (size?`<span class="cart-variant-tag">${jiwuSpecEscape(size)}</span>`:'')+(color?`<span class="color-dot" style="${jiwuApparelSwatchStyle(item.selectedColorHex)}" aria-label="${jiwuSpecEscape(color)}"></span>`:'');
   return [size,color].filter(Boolean).map(x=>`<span class="cart-variant-tag">${jiwuSpecEscape(x)}</span>`).join("");
 }
 
@@ -1391,7 +1413,7 @@ function jiwuOpenApparelPicker(event,item,sourceCards=[item]){
  });
  if(jiwuIsTalkingApparel(item)&&sizes.every(size=>/^(F|FREE)$/.test(size)))find('[data-apparel-size-row]').hidden=true;
  find('[data-apparel-color-row]').hidden=colors.length<2;
- add.onclick=event=>{event.stopPropagation();if(add.disabled||!chosen)return;addToCart(event,chosen,chosenInfo.tagText||'預訂',chosenInfo.tagBg,chosenInfo.tagColor);overlay.remove();};
+ add.onclick=event=>{event.stopPropagation();if(add.disabled||!chosen||!overlay.isConnected)return;addToCart(event,chosen,chosenInfo.tagText||'預訂',chosenInfo.tagBg,chosenInfo.tagColor);overlay.remove();};
  find('.variant-close').onclick=()=>overlay.remove();overlay.onclick=event=>{if(event.target===overlay)overlay.remove();};
  paint();document.body.append(overlay);return true;
 }
@@ -1621,7 +1643,7 @@ function openVariantPicker(e,variants){
 
   addBtn.onclick=ev=>{
     ev.stopPropagation();
-    if(!selectedItem)return;
+    if(!ov.isConnected||addBtn.disabled||!selectedItem)return;
 
     const info=getItemOrderInfo(selectedItem);
     addToCart(ev,selectedItem,info.tagText||"預訂",info.tagBg,info.tagColor);
@@ -1648,7 +1670,11 @@ function clearCart(){
 }
 
 function toggleCart(isOpen){
- if(isOpen&&window.jiwuRefreshCart)void window.jiwuRefreshCart();
+ if(isOpen){
+   if(window.jiwuRefreshCart)void window.jiwuRefreshCart();
+   else updateCartUI();
+   document.getElementById('cart-feedback').textContent='';
+ }
 
   const panel=document.getElementById('cart-panel');
   const bg=document.getElementById('cart-overlay-bg');
@@ -1678,7 +1704,6 @@ function getDisplayPrice(price){
 
 function updateCartUI(){
   const list=document.getElementById('cart-list');
-  const badge=document.getElementById('cart-badge');
   const totalEl=document.getElementById('cart-total');
 
   list.innerHTML="";
@@ -1704,7 +1729,7 @@ function updateCartUI(){
     div.innerHTML=`
       <img src="${fastImg(item.img)}" loading="lazy" decoding="async">
       <div class="cart-item-info">
-        <div>${tagHtml}${getCartVariantTags(item)}</div>
+        <div class="cart-tag-row">${tagHtml}${getCartVariantTags(item)}</div>
         <div style="font-weight:bold;margin-bottom:2px">${item.name}</div>
         <div style="color:#e44d26;font-weight:bold;margin-top:2px">${getDisplayPrice(item.price)}</div>
       </div>
@@ -1714,8 +1739,7 @@ function updateCartUI(){
     list.appendChild(div);
   });
 
-  badge.textContent=cart.length;
-  badge.style.display=cart.length>0?"flex":"none";
+  updateCartBadge();
   totalEl.textContent=`$${total}${hasInquiry?" + 詢問報價":""}`;
 }
 
@@ -1893,7 +1917,7 @@ function renderCheckoutSummary(){
     div.innerHTML=`
       <img src="${fastImg(item.img)}" loading="lazy" decoding="async">
       <div class="cart-item-info">
-        <div>${tagHtml}${getCartVariantTags(item)}</div>
+        <div class="cart-tag-row">${tagHtml}${getCartVariantTags(item)}</div>
         <div style="font-weight:bold;margin-bottom:2px">${item.name}</div>
         <div style="color:#e44d26;font-weight:bold;margin-top:2px">${getDisplayPrice(item.price)}</div>
       </div>
