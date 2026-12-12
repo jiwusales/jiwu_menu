@@ -131,7 +131,7 @@ body{font-family:Arial,sans-serif;background:#f9f9f9;margin:0;padding:0;color:va
 .cart-variant-tag{display:inline-block;font-size:10px;padding:1px 6px;border-radius:4px;background:#eee;color:#555;margin:0 0 3px 4px;font-weight:bold}
 .color-dots{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px;width:66px;margin:3px auto 4px;min-height:12px}
 .color-dot{width:10px;height:10px;border-radius:50%;border:0;box-sizing:border-box;display:inline-block;flex:0 0 auto}
-.variant-card .color-dots{margin:4px 0 6px}
+.variant-card .color-dots{margin:4px auto 6px}
 .variant-card .color-dot{width:12px;height:12px}
 .cart-footer{padding:15px 15px 25px;border-top:1px solid #eee;background:#fafafa}
 .text-clear{display:block;text-align:left;color:#aaa;font-size:13px;text-decoration:underline;cursor:pointer;margin-bottom:12px;font-weight:normal}
@@ -995,14 +995,17 @@ function jiwuApparelHex(value){
  if(!parts.length||parts.length>2||!parts.every(part=>/^#?(?:[\da-f]{3}|[\da-f]{6})$/i.test(part)))return '';
  return parts.map(part=>'#'+part.replace(/^#/,'').toUpperCase()).join('+');
 }
+function jiwuSwatchBorder(colors){
+ const nearWhite=colors.length&&colors.every(color=>{
+  let hex=color.replace(/^#/,'');
+  if(hex.length===3)hex=[...hex].map(c=>c+c).join('');
+  return /^[a-f0-9]{6}$/i.test(hex)&&[0,2,4].every(i=>parseInt(hex.slice(i,i+2),16)>=230);
+ });
+ return nearWhite?'1px solid #d3d3d3':'0';
+}
 function jiwuApparelSwatch(value){
  const colors=jiwuApparelHex(value).split('+').filter(Boolean);
- const light=color=>{
-  let hex=color.slice(1);if(hex.length===3)hex=[...hex].map(c=>c+c).join('');
-  const rgb=[0,2,4].map(i=>parseInt(hex.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
-  return rgb[0]*.2126+rgb[1]*.7152+rgb[2]*.0722>=.46;
- };
- return {background:colors.length===2?'linear-gradient(45deg, '+colors[0]+' 0 50%, '+colors[1]+' 50% 100%)':colors[0]||'#bbb',border:colors.some(light)?'1px solid #565656':'0'};
+ return {background:colors.length===2?'linear-gradient(45deg, '+colors[0]+' 0 50%, '+colors[1]+' 50% 100%)':colors[0]||'#bbb',border:jiwuSwatchBorder(colors)};
 }
 function jiwuApparelSwatchStyle(value){const s=jiwuApparelSwatch(value);return 'background:'+s.background+';border:'+s.border;}
 function jiwuIsTalkingApparel(item){try{const u=new URL(item.url);return u.origin==='https://odm-shop.talking.design'&&/\/products\/[^/]+\/?$/.test(u.pathname);}catch{return false;}}
@@ -1025,10 +1028,6 @@ function getColorDotsHtml(items){
     seen.add(key);
 
     const colors=v.colorCode.split("+").map(x=>x.trim()).filter(Boolean);
-    const hasWhite=colors.some(x=>{
-      const c=x.toLowerCase().replace("#","");
-      return c==="fff"||c==="ffffff";
-    });
 
     let bg=colors[0]||"transparent";
     if(colors.length===2){
@@ -1038,7 +1037,7 @@ function getColorDotsHtml(items){
       bg=`linear-gradient(135deg,${colors.map((c,i)=>`${c} ${i*step}%,${c} ${(i+1)*step}%`).join(",")})`;
     }
 
-    dots.push(`<span class="color-dot" style="background:${bg};${hasWhite?"border:1px solid #bbb":""}" title="${v.color||v.colorCode}"></span>`);
+    dots.push(`<span class="color-dot" style="background:${bg};border:${jiwuSwatchBorder(colors)}" title="${v.color||v.colorCode}"></span>`);
   });
 
   const apparelRows=items.flatMap(jiwuApparelRows),apparelColors=new Set(apparelRows.map(row=>row.color).filter(Boolean));
@@ -1126,7 +1125,8 @@ function jiwuOpenApparelPicker(event,item,sourceCards=[item]){
  </div>`;
  const find=selector=>overlay.querySelector(selector),image=find('[data-apparel-image]'),add=find('[data-apparel-add]');
  const sizeBox=find('[data-apparel-sizes]'),colorBox=find('[data-apparel-colors]');
- colorBox.style.cssText='display:grid;grid-template-columns:repeat('+Math.max(1,Math.ceil(colors.length/2))+',30px);justify-content:center;gap:5px 6px';
+ const columns=Math.max(1,Math.ceil(colors.length/2));
+ colorBox.style.cssText='max-width:'+(columns*30+(columns-1)*6)+'px;margin:0 auto;gap:5px 6px';
  const exact=(size,color)=>rows.filter(row=>row.size===size&&row.color===color);
  const paint=()=>{
   sizeBox.querySelectorAll('button').forEach(button=>button.classList.toggle('active',button.dataset.apparelSize===selectedSize));
@@ -1159,7 +1159,7 @@ function jiwuOpenApparelPicker(event,item,sourceCards=[item]){
   const button=document.createElement('button');button.type='button';button.className='variant-option';button.dataset.apparelColor=color;
   const hex=rows.find(row=>row.color===color&&row.colorHex)?.colorHex;
   const label=rows.find(row=>row.color===color&&row.colorLabel)?.colorLabel||color;
-  const dot=document.createElement('span'), swatch=jiwuApparelSwatch(hex);dot.className='color-dot';dot.style.background=swatch.background;dot.style.border=swatch.border;dot.style.width='20px';dot.style.height='20px';button.style.cssText='display:inline-flex;align-items:center;justify-content:center;min-width:30px;min-height:30px;padding:3px;border:0;background:transparent;box-shadow:none;border-radius:50%;outline:0';button.append(dot);button.setAttribute('aria-label',label||hex);
+  const dot=document.createElement('span'), swatch=jiwuApparelSwatch(hex);dot.className='color-dot';dot.style.background=swatch.background;dot.style.border=swatch.border;dot.style.width='20px';dot.style.height='20px';button.style.cssText='display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;flex:0 0 30px;min-width:30px;min-height:30px;padding:3px;border:0;background:transparent;box-shadow:none;border-radius:50%;outline:0';button.append(dot);button.setAttribute('aria-label',label||hex);
   button.onclick=event=>{event.stopPropagation();if(button.disabled)return;selectedColor=color;paint();};colorBox.append(button);
  });
  find('[data-apparel-color-row]').hidden=colors.length<2;
