@@ -119,6 +119,13 @@
   return new Request(url,init);
  }
  function classify(request,entry,prepared){
+  // Keep the progress board's simple POST free of an additional CORS preflight.
+  // This specific read is the only text/plain body eligible for replay.
+  if(request.method==='POST'&&entry.slug==='jiwu-public'&&!entry.url.search&&
+     /^text\/plain(?:;|$)/i.test(request.headers.get('content-type')||'')&&
+     prepared.length>0&&prepared.length<64&&new TextDecoder().decode(prepared.body)==='{"action":"publicGroupWork"}'){
+   return {read:true,publicRead:true,retry:true};
+  }
   if(['GET','HEAD'].includes(request.method))return {retry:entry.asset||['jiwu-public','jiwu-short-links'].includes(entry.slug),read:true,publicRead:['jiwu-public','jiwu-short-links'].includes(entry.slug)};
   if(request.method!=='POST'||entry.asset||!/^application\/json(?:;|$)/i.test(request.headers.get('content-type')||''))return {retry:false,read:false};
   let data;
