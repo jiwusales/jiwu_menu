@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
+<script src="jiwu-image-gateway.js?v=20261212-1" data-refresh></script>
 <script id="jiwu-maintenance-schedule">
 (() => {
   const end = Date.parse('2026-12-05T12:00:00+08:00');
@@ -93,12 +94,11 @@ homeCatalogRequest.catch(()=>{});
     .role-buttons .item span{display:block;font-size:.85em;color:#333;margin-top:8px;font-weight:bold}
     footer{text-align:center;padding:20px 10px;font-size:1em;color:#333}
   </style>
-<script src="https://jiwusales.github.io/imgh/image-refresh.js?v=20261028-2" defer></script>
 </head>
 <body>
 
 <div class="logo-container">
-  <img src="https://cdn.jsdelivr.net/gh/jiwusales/imgh@main/images_1350/logo-banner_e06bad65.png" alt="LOGO" fetchpriority="high" decoding="async" />
+  <img src="https://img88.jiwusales.workers.dev/media/images_1350/logo-banner_e06bad65.png" alt="LOGO" fetchpriority="high" decoding="async" />
 </div>
 
 <div class="section-title">最新開團</div>
@@ -119,25 +119,25 @@ homeCatalogRequest.catch(()=>{});
   <div class="row">
     <div class="item">
       <a href="CHWBM.html">
-        <img src="https://cdn.jsdelivr.net/gh/jiwusales/imgh@main/images_1350/12-2025xia-ri-1_9ee5e5c6.png" loading="lazy" decoding="async" />
+        <img src="https://img88.jiwusales.workers.dev/media/images_1350/12-2025xia-ri-1_9ee5e5c6.png" loading="lazy" decoding="async" />
         <span>吉伊卡哇</span>
       </a>
     </div>
     <div class="item">
       <a href="CParkBM.html">
-        <img src="https://cdn.jsdelivr.net/gh/jiwusales/imgh@main/images_1350/ckwp-icon_3c0d01bb.png" loading="lazy" decoding="async" />
+        <img src="https://img88.jiwusales.workers.dev/media/images_1350/ckwp-icon_3c0d01bb.png" loading="lazy" decoding="async" />
         <span>吉伊卡哇樂園</span>
       </a>
     </div>
     <div class="item">
       <a href="CKRUD.html">
-        <img src="https://cdn.jsdelivr.net/gh/jiwusales/imgh@main/images_1350/image_5ac485f6.png" loading="lazy" decoding="async" />
+        <img src="https://img88.jiwusales.workers.dev/media/images_1350/image_5ac485f6.png" loading="lazy" decoding="async" />
         <span>劇場版人魚島</span>
       </a>
     </div>
     <div class="item">
       <a href="NGNBM.html">
-        <img src="https://cdn.jsdelivr.net/gh/jiwusales/imgh@main/images_1350/07-2025xiong-sheng-ri-6_ef4b7863.webp" loading="lazy" decoding="async" />
+        <img src="https://img88.jiwusales.workers.dev/media/images_1350/07-2025xiong-sheng-ri-6_ef4b7863.webp" loading="lazy" decoding="async" />
         <span>Nagano白熊</span>
       </a>
     </div>
@@ -145,20 +145,22 @@ homeCatalogRequest.catch(()=>{});
 </div>
 
 <div class="social-divider">
-  <a href="https://www.instagram.com/jiwu_sales/" target="_blank"><img src="https://cdn.jsdelivr.net/gh/jiwusales/imgh@main/images_1350/icon022_0968a80c.png" loading="lazy" decoding="async" /></a>
-  <a href="https://www.threads.com/@jiwu_sales" target="_blank"><img src="https://cdn.jsdelivr.net/gh/jiwusales/imgh@main/images_1350/icon023_fd29a4d2.png" loading="lazy" decoding="async" /></a>
-  <a href="https://lin.ee/X6FUFI9" target="_blank"><img src="https://cdn.jsdelivr.net/gh/jiwusales/imgh@main/images_1350/icon024_cfc55aab.png" loading="lazy" decoding="async" /></a>
+  <a href="https://www.instagram.com/jiwu_sales/" target="_blank"><img src="https://img88.jiwusales.workers.dev/media/images_1350/icon022_0968a80c.png" loading="lazy" decoding="async" /></a>
+  <a href="https://www.threads.com/@jiwu_sales" target="_blank"><img src="https://img88.jiwusales.workers.dev/media/images_1350/icon023_fd29a4d2.png" loading="lazy" decoding="async" /></a>
+  <a href="https://lin.ee/X6FUFI9" target="_blank"><img src="https://img88.jiwusales.workers.dev/media/images_1350/icon024_cfc55aab.png" loading="lazy" decoding="async" /></a>
 </div>
 
 <footer>台中朋朋歡迎自取 ˖ ࣪ ★ (ง˙∇˙)ว Google有地標！</footer>
 
 <button id="refreshBtn" class="control-btn" onclick="location.reload()" title="重新整理">
-  <img src="https://cdn.jsdelivr.net/gh/jiwusales/imgh@main/images_1350/re_a18f77c3.png" loading="lazy" decoding="async" />
+  <img src="https://img88.jiwusales.workers.dev/media/images_1350/re_a18f77c3.png" loading="lazy" decoding="async" />
 </button>
 
 <script>
 (function(){
   function fastImg(url){
+  const protectedURL=window.jiwuProtectedImage(String(url||'').trim().split(/\s+/)[0]);
+  if(protectedURL)return protectedURL;
     return String(url||'').trim().replace(
       /^https:\/\/raw\.githubusercontent\.com\/([^/]+)\/([^/]+)\/([^/]+)\/(.+)$/,
       'https://cdn.jsdelivr.net/gh/$1/$2@$3/$4'
@@ -180,7 +182,7 @@ homeCatalogRequest.catch(()=>{});
   const API_URL='https://jiwu-mac-relay.jiwusales.workers.dev/functions/v1/jiwu-public?sheet=最新開團';
 
   let allRows=[],columns=0,dragged=false,pageCount=0,settleTimer,touching=false;
-  const fallback='https://raw.githubusercontent.com/jiwusales/imgh/main/images/img_20260927162319_04b00fa2.png';
+  const fallback='https://img88.jiwusales.workers.dev/media/images/img_20260927162319_04b00fa2.png';
 
   async function fetchSheetData(){
     const json=await homeCatalogRequest;

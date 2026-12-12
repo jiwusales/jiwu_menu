@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="zh-Hant">
 <head>
+<script src="jiwu-image-gateway.js?v=20261212-1"></script>
 <script id="jiwu-maintenance-schedule">
 (() => {
   const end = Date.parse('2026-12-05T12:00:00+08:00');
@@ -60,19 +61,19 @@ window.jiwuErrorText=function(error,kind){
 </head>
 <body>
 <main class="shell" id="app">
-  <header class="siteHeader"><div class="siteTitle"><img src="https://cdn.jsdelivr.net/gh/jiwusales/imgh@main/images_1350/icon_9a717cff.png" alt="">JIWU團務進度表</div></header>
+  <header class="siteHeader"><div class="siteTitle"><img src="https://img88.jiwusales.workers.dev/media/images_1350/icon_9a717cff.png" alt="">JIWU團務進度表</div></header>
   <nav class="filters" id="filters" aria-label="IP 分類"></nav>
   <div class="syncInfo" role="status"><span id="syncText">首次同步資料中…</span><button type="button" id="syncRetry" onclick="load()" hidden>重試</button></div>
   <section class="grid" id="activeGrid" aria-label="團務資料"><div class="skeleton" aria-hidden="true"></div><div class="skeleton" aria-hidden="true"></div><div class="skeleton" aria-hidden="true"></div><div class="skeleton" aria-hidden="true"></div><div class="skeleton" aria-hidden="true"></div><div class="skeleton" aria-hidden="true"></div></section><section id="completeSection" hidden><h2 class="complete">開團考古區</h2><div class="grid" id="completeGrid"></div></section>
 </main>
 <script>
 const API_URL='https://jiwu-mac-relay.jiwusales.workers.dev/functions/v1/jiwu-public';
-const FALLBACK='https://raw.githubusercontent.com/jiwusales/imgh/main/images/img_20260927162319_04b00fa2.png';
+const FALLBACK='https://img88.jiwusales.workers.dev/media/images/img_20260927162319_04b00fa2.png';
 const CATEGORY_ORDER=['吉伊&白熊','寶可夢','三麗鷗','海綿寶寶','綜合IP','鬼滅之刃','呪術廻戦','鏈鋸人','坂本日常','銀魂','薰香','冰之城牆&相反','綜合動漫'];
 let data={entries:[],categories:[]},filter='全部';
 const esc=value=>String(value??'').replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));
 function safeURL(value){try{const url=new URL(value);return /^https?:$/.test(url.protocol)?url.href:''}catch(_){return ''}}
-function thumbnail(value){return 'https://images.weserv.nl/?url='+encodeURIComponent(value)+'&w=640&q=75&output=webp'}
+function thumbnail(value){return window.jiwuProtectedImage(value)||'https://images.weserv.nl/?url='+encodeURIComponent(value)+'&w=640&q=75&output=webp'}
 const CACHE_KEY='jiwu_public_group_work_v2:'+API_URL;
 let loading=false,hasData=false,lastSuccess=0;
 function validData(value){return !!value&&Array.isArray(value.entries)&&Array.isArray(value.categories)&&value.entries.every(entry=>entry&&typeof entry==='object'&&typeof entry.name==='string');}
@@ -95,7 +96,7 @@ function compare(a,b){const ao=Number(a.workOrder),bo=Number(b.workOrder),ha=Num
 function shown(){return data.entries.filter(entry=>filter==='全部'||entry.category===filter).sort(compare)}
 function render(){const available=new Set((data.categories||[]).filter(Boolean)),categories=['全部',...CATEGORY_ORDER.filter(category=>available.has(category))];if(!categories.includes(filter))filter='全部';document.getElementById('filters').innerHTML=categories.map(x=>`<button class="filter" aria-selected="${x===filter}" onclick="setFilter('${esc(x)}')">${esc(x)}</button>`).join('');const entries=shown(),active=entries.filter(x=>x.status!=='下班！'),complete=entries.filter(x=>x.status==='下班！');document.getElementById('activeGrid').innerHTML=cards(active)||'<p class="empty">目前沒有符合的團務資料。</p>';document.getElementById('completeGrid').innerHTML=cards(complete);document.getElementById('completeSection').hidden=!complete.length}
 function imageStyle(entry){const zoom=Math.max(1,Math.min(3,Number(entry.imageScale)||1)),x=Math.max(0,Math.min(100,Number.isFinite(Number(entry.imageX))?Number(entry.imageX):50)),y=Math.max(0,Math.min(100,Number.isFinite(Number(entry.imageY))?Number(entry.imageY):50));return `object-position:${x}% ${y}%;transform-origin:${x}% ${y}%;transform:scale(${zoom})`}
-function cards(entries){return entries.map(entry=>{const image=safeURL(entry.image)||FALLBACK;return `<article class="tile"><span class="tileImage"><img src="${esc(thumbnail(image))}" data-fallback="${esc(image)}" onerror="if(this.src!==this.dataset.fallback)this.src=this.dataset.fallback" style="${imageStyle(entry)}" alt="" loading="lazy" decoding="async"></span><strong>${esc(entry.name)}</strong><small>${esc(entry.status)}${entry.arrival?'｜抵台約'+esc(entry.arrival):''}</small>${String(entry.note??'').trim()?`<p class="tileNote">備註：${esc(String(entry.note).trim())}</p>`:''}</article>`}).join('')}
+function cards(entries){return entries.map(entry=>{const image=safeURL(entry.image)||FALLBACK;return `<article class="tile"><span class="tileImage"><img src="${esc(thumbnail(image))}" data-fallback="${esc(window.jiwuImageURL(image))}" onerror="if(this.src!==this.dataset.fallback)this.src=this.dataset.fallback" style="${imageStyle(entry)}" alt="" loading="lazy" decoding="async"></span><strong>${esc(entry.name)}</strong><small>${esc(entry.status)}${entry.arrival?'｜抵台約'+esc(entry.arrival):''}</small>${String(entry.note??'').trim()?`<p class="tileNote">備註：${esc(String(entry.note).trim())}</p>`:''}</article>`}).join('')}
 function setFilter(value){filter=value;render()}
 restoreCache();
 load();
