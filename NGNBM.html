@@ -268,6 +268,18 @@ catalogDataRequest.catch(()=>{});
 .color-dot{width:10px;height:10px;border-radius:50%;border:0;box-sizing:border-box;display:inline-block;flex:0 0 auto}
 .variant-card .color-dots{margin:4px 0 6px}
 .variant-card .color-dot{width:12px;height:12px}
+@media (max-width:479px){
+  .group-grid .card .color-dots:has(> .color-dot:nth-child(6):last-child){
+    display:grid;grid-template-columns:repeat(6,minmax(0,1fr));column-gap:2px;
+    width:70px;max-width:calc(100% - 6px)
+  }
+  .group-grid .card .color-dots:has(> .color-dot:nth-child(6):last-child) > .color-dot{
+    width:100%;min-width:0;height:auto;aspect-ratio:1
+  }
+  .group-grid .card .color-dots:has(> .color-dot:nth-child(9):last-child){
+    max-width:calc(100% - 6px);column-gap:min(4px,calc((100% - 50px)/4))
+  }
+}
 .variant-overlay{position:fixed;inset:0;background:#000b;z-index:20000;display:flex;align-items:center;justify-content:center;padding:18px;box-sizing:border-box}
 .variant-card{width:310px;max-width:88vw;max-height:88vh;overflow-y:auto;background:#fff;border:2px solid var(--theme-color);border-radius:10px;padding:18px 14px 14px;position:relative;text-align:center;box-shadow:0 8px 30px #0004}
 .variant-close{position:absolute;top:7px;right:10px;font-size:20px;color:#bbb;cursor:pointer;z-index:20}

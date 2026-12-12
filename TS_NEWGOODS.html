@@ -136,6 +136,18 @@ body{font-family:Arial,sans-serif;background:#f9f9f9;margin:0;padding:0;color:va
 .color-dot{width:10px;height:10px;border-radius:50%;border:0;box-sizing:border-box;display:inline-block;flex:0 0 auto}
 .variant-card .color-dots{margin:4px auto 6px}
 .variant-card .color-dot{width:12px;height:12px}
+@media (max-width:479px){
+  .group-grid .card .color-dots:has(> .color-dot:nth-child(6):last-child){
+    display:grid;grid-template-columns:repeat(6,minmax(0,1fr));column-gap:2px;
+    width:70px;max-width:calc(100% - 6px)
+  }
+  .group-grid .card .color-dots:has(> .color-dot:nth-child(6):last-child) > .color-dot{
+    width:100%;min-width:0;height:auto;aspect-ratio:1
+  }
+  .group-grid .card .color-dots:has(> .color-dot:nth-child(9):last-child){
+    max-width:calc(100% - 6px);column-gap:min(1vw,calc((100% - 50px)/4))
+  }
+}
 .cart-footer{padding:15px 15px 25px;border-top:1px solid #eee;background:#fafafa}
 .text-clear{display:block;text-align:left;color:#aaa;font-size:13px;text-decoration:underline;cursor:pointer;margin-bottom:12px;font-weight:normal}
 .text-clear:hover{color:#888}
