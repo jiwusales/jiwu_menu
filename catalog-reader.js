@@ -63,7 +63,10 @@
    await cache.put(key,new Response(json,{headers:{'x-saved-at':String(at)}}));
   }catch{/* Storage can be unavailable in embedded browsers. */}
  }
- window.jiwuReadCatalog=async function(input,init={}){
+ // A launch page can consume the live result itself after displaying the cache.
+ // Keep it with this request, including while a short group link resolves.
+ window.jiwuReadCatalog=async function(input,init={},updates){
+  if(updates)updates.next=null;
   const url=new URL(input,location.href),sheet=url.searchParams.get('sheet'),format=url.searchParams.get('format')||'json';
   if(typeof input!=='string'||url.origin+url.pathname!==endpoint||url.username||url.password||url.hash||
     !sheets.includes(sheet)||!['json','gviz'].includes(format)||url.searchParams.getAll('sheet').length!==1||
@@ -102,6 +105,10 @@
   if(first?.json)return response(first.json,gviz);
   const backup=await cached;
   if(signal?.aborted)throw signal.reason;
+  if(backup&&updates){
+   updates.next=live.then(result=>!signal?.aborted&&result.json&&result.json!==backup.json?result.json:null);
+   return response(backup.json,gviz);
+  }
   if(backup){
    const stamp=new Date(backup.at).toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit',hour12:false});
    const label='目前顯示 '+stamp+' 的商品資料。';
@@ -115,5 +122,27 @@
   const result=first||await live;
   if(result.error)throw result.error;
   return result.rejected||response(result.json,gviz);
+ };
+ window.jiwuShowLaunchCatalog=async function(text,updates,render){
+  const next=updates.next;
+  updates.next=null;
+  try{render(JSON.parse(text.slice(prefix.length,-2)),false);}
+  catch(error){
+   // The linked launch may have been added since the saved snapshot.
+   const fresh=next&&await next;
+   if(!fresh)throw error;
+   return render(JSON.parse(fresh),false);
+  }
+  const fresh=next&&await next;
+  if(!fresh)return;
+  // The picker holds references to the current card. Wait for it to close.
+  const picking=()=>document.querySelector('.variant-overlay,.jiwu-format-overlay,.card-overlay');
+  if(picking())await new Promise(resolve=>{
+   const observer=new MutationObserver(()=>{
+    if(!picking()){observer.disconnect();resolve();}
+   });
+   observer.observe(document.body,{childList:true});
+  });
+  try{render(JSON.parse(fresh),true);}catch(error){console.error(error);}
  };
 })();

@@ -22,7 +22,7 @@
 <script id="jiwu-failover-config">window.JIWU_FAILOVER_CONFIG={"primaryOrigin":"https://jiwu-mac-relay.jiwusales.workers.dev","backupOrigin":"https://jiwu-api.eu1.netbird.services","preferredRoute":"primary","publicReadTimeoutMs":45000};</script>
 <script id="jiwu-failover-transport" src="jiwu-transport.js?v=20261213-catalog-recovery-1"></script>
 <!-- JIWU_FAILOVER:END -->
-<script src="catalog-reader.js?v=20261213-catalog-recovery-1"></script>
+<script src="catalog-reader.js?v=20261214-launch-quiet"></script>
 
 <script id="jiwu-friendly-errors">
 // Display wording only: original errors remain available to retry/offline logic.
@@ -66,6 +66,7 @@ const CONFIG={
   DEPLOY_URL:"https://jiwu-mac-relay.jiwusales.workers.dev/functions/v1/jiwu-public",
   VISIBLE_STOCK_TAGS:["現貨","預購","SOLD OUT","暫停收單"]
 };
+const catalogRefresh={};
 async function requestGroupResource(url,type,timeout=105000){
   const controller=typeof AbortController==='function'?new AbortController():null;
   let timer;
@@ -75,7 +76,8 @@ async function requestGroupResource(url,type,timeout=105000){
       reject(error);if(controller)controller.abort();
     },timeout);
   });
-  const pending=Promise.resolve().then(()=>(type==='text'?jiwuReadCatalog:fetch)(url,controller?{signal:controller.signal}:{})).then(response=>
+  const init=controller?{signal:controller.signal}:{};
+  const pending=Promise.resolve().then(()=>type==='text'?jiwuReadCatalog(url,init,catalogRefresh):fetch(url,init)).then(response=>
     response[type]().then(data=>({response,data}))
   );
   // 期限涵蓋下載回應內容；舊 WebView 沒有 AbortController 時也會結束等待。
@@ -489,9 +491,10 @@ function loadData(){
   const url=`https://jiwu-mac-relay.jiwusales.workers.dev/functions/v1/jiwu-public?format=gviz&sheet=${encodeURIComponent(CONFIG.SHEET_NAME)}`;
 
   const pending=initialCatalogDataRequest;initialCatalogDataRequest=null;
-  return Promise.all([pending || requestGroupResource(url,'text').then(({response,data})=>{if(!response.ok)throw Error('資料暫時逃跑ㄌ，小法師捕捉中請稍等(๑⁼̴̀д⁼̴́๑)');return data;}),resolveShortGroup()]).then(([t])=>{
-    try{
-      const data=JSON.parse(t.substr(47).slice(0,-2));
+  return Promise.all([pending || requestGroupResource(url,'text').then(({response,data})=>{if(!response.ok)throw Error('資料暫時逃跑ㄌ，小法師捕捉中請稍等(๑⁼̴̀д⁼̴́๑)');return data;}),resolveShortGroup()])
+    .then(([t])=>jiwuShowLaunchCatalog(t,catalogRefresh,renderLaunchCatalog)).catch(showGroupLoadError);
+}
+function renderLaunchCatalog(data,refresh){
 
       const HEADER_NAMES={
         group:"團名",
@@ -604,8 +607,8 @@ function loadData(){
       allGroups=[...new Set(allItems.map(i=>i.group))];
 
       const urlGroup=getUrlGroup();
-      if(urlGroup&&!allGroups.includes(urlGroup))throw Error('此團目前沒有可訂購的商品，請稍後再試或聯絡官方 LINE。');
-      selectedGroup=allGroups.includes(urlGroup)?urlGroup:allGroups[0];
+      if(!refresh&&urlGroup&&!allGroups.includes(urlGroup))throw Error('此團目前沒有可訂購的商品，請稍後再試或聯絡官方 LINE。');
+      selectedGroup=urlGroup&&(refresh||allGroups.includes(urlGroup))?urlGroup:allGroups[0];
 
       if(!urlGroup&&selectedGroup){
         const url=new URL(location.href);
@@ -613,16 +616,12 @@ function loadData(){
         history.replaceState({},'',url.pathname+'?'+url.searchParams.toString());
       }
 
-      renderSideMenu();
+      if(!refresh)renderSideMenu();
       renderGroupNav();
       applyGroupSettings(selectedGroup);
       renderItems();
-      updateCartUI();
+      if(!refresh)updateCartUI();
 
-    }catch(e){
-      showGroupLoadError(e);
-    }
-  }).catch(showGroupLoadError);
 }
 
 window.addEventListener('popstate',()=>{
@@ -1230,6 +1229,57 @@ function jiwuApparelColor(value){
  return /^(?:白色?|ホワイト|WHITE)$/i.test(text)?'白':/^(?:黑色?|黒色?|ブラック|BLACK)$/i.test(text)?'黑':text;
 }
 function jiwuApparelConfig(value){try{return JSON.parse(String(value||'{}')).apparelOptions;}catch{return undefined;}}
+// The saved gallery is authoritative for cutouts. A supplier photo can still be
+// the only size-specific URL in an old variant after a colour-wide image edit.
+function jiwuSavedVariantPhotos(item,bySize,photos){
+ const saved=item.images||[],options=item.apparelOptions,rows=options.variants;
+ const cutouts=new Set(saved.filter(url=>{
+  const src=window.jiwuProtectedImage(url);
+  return /\/images(?:_1350)?\/[^/?#]+\.png(?:[?#]|$)/i.test(src)&&!src.endsWith('/image_885310d2.png')||
+   /\/jiwu-admin-test\/assets\/[\da-f-]{36}$/i.test(src);
+ }));
+ if(!cutouts.size)return null;
+ const result=new Map(),owners=new Map();
+ for(const row of rows){
+  for(const url of new Set(photos(row))){
+   if(!cutouts.has(url))continue;
+   if(!owners.has(url))owners.set(url,[]);
+   owners.get(url).push(row);
+  }
+ }
+ // Exact retained links take priority over gallery order, even after a reorder.
+ for(const row of rows){
+  const own=photos(row).find(url=>owners.get(url)?.every(other=>
+   other.color===row.color&&(!bySize||other.size===row.size)));
+  if(own)result.set(row,own);
+ }
+ const {sizes=[],colors=[]}=options;
+ // Grouped ODM imports store a complete gallery by size, then by colour.
+ // Accept positional replacements only for an intact grid with matching links.
+ const count=colors.length*(bySize?sizes.length:1);
+ if(!count||saved.length!==count||new Set(saved).size!==count||
+    (bySize&&rows.length!==count))return result;
+ const slots=new Set(),ordered=new Map();
+ for(const row of rows){
+  const color=colors.indexOf(row.color),size=bySize?sizes.indexOf(row.size):0;
+  if(color<0||size<0)return result;
+  const slot=size*colors.length+color,url=saved[slot];
+  if(bySize&&slots.has(slot))return result;
+  if(owners.get(url)?.some(other=>other.color!==row.color))return result;
+  if(result.has(row)&&result.get(row)!==url)return result;
+  slots.add(slot);
+  if(cutouts.has(url))ordered.set(row,url);
+ }
+ return slots.size===count?ordered:result;
+}
+// A price check can return the legacy colour-wide photo. Resolve the thumbnail
+// by product and exact variant without changing the order or its quoted fields.
+function jiwuLaunchCartPhoto(item){
+ if(!item.launchItemId||!item.variantId||item.catalogSheet&&item.catalogSheet!==CONFIG.SHEET_NAME)return item.img;
+ const parent=allItems.find(p=>p.launchItemId===item.launchItemId&&p.group===(item.groupName||item.group));
+ if(!parent||!jiwuIsTalkingApparel(parent))return item.img;
+ return jiwuApparelRows(parent).find(row=>row.variantId===item.variantId)?.images?.[0]||item.img;
+}
 function jiwuApparelRows(item){
  const options=item?.apparelOptions;
  if(!options||!Array.isArray(options.variants)||!options.variants.length||options.variants.length>200)return [];
@@ -1245,6 +1295,7 @@ function jiwuApparelRows(item){
   if(url&&!first)firstByColor.set(variant.color,{url,size:variant.size});
   if(paths.size>1||url&&first&&first.size!==variant.size&&first.url!==url){bySize=true;break;}
  }
+ const savedPhotos=jiwuIsTalkingApparel(item)?jiwuSavedVariantPhotos(item,bySize,photos):null;
  return options.variants.map(row=>{const key=String(row.color??'').trim(),presentation=Object.hasOwn(options.colorPresentation||{},key)?options.colorPresentation[key]:null;
  const sameColor=options.variants.filter(v=>String(v.color??'').trim()===key);
  const colorImages=sameColor.flatMap(photos);
@@ -1257,7 +1308,7 @@ function jiwuApparelRows(item){
   own.push(...local.filter(url=>!shared.has(url)),...local);
  }
  const pref=jiwuTalkingDisplayPreference(item,key);
- const selectedImage=[...own,presentation?.image,...colorImages].map(value=>String(value??'').trim()).find(value=>/^https?:\/\//i.test(value));
+ const selectedImage=[savedPhotos?.get(row),...own,presentation?.image,...colorImages].map(value=>String(value??'').trim()).find(value=>/^https?:\/\//i.test(value));
  const images=selectedImage?(jiwuIsTalkingApparel(item)?[selectedImage]:[selectedImage,...(Array.isArray(row.images)?row.images:[]).filter(url=>url!==selectedImage)]):row.images;
  return {...row,bySize,images,colorLabel:String(presentation?.name||row.colorLabel||pref?.name||'').trim(),colorHex:jiwuApparelHex(presentation?.hex)||jiwuApparelHex(row.colorHex)||(multi?jiwuApparelHex(pref?.hex):''),variantId:String(row.variantId??row.id??'').trim(),variantKey:String(row.variantKey??'').trim(),size:String(row.size??'').normalize('NFKC').trim().toUpperCase(),color:jiwuApparelColor(row.color),code:String(row.code||row.sku||'').trim()};});
 }
@@ -1727,7 +1778,7 @@ function updateCartUI(){
       :"";
 
     div.innerHTML=`
-      <img src="${fastImg(item.img)}" loading="lazy" decoding="async">
+      <img src="${fastImg(jiwuLaunchCartPhoto(item))}" loading="lazy" decoding="async">
       <div class="cart-item-info">
         <div class="cart-tag-row">${tagHtml}${getCartVariantTags(item)}</div>
         <div style="font-weight:bold;margin-bottom:2px">${item.name}</div>
@@ -1915,7 +1966,7 @@ function renderCheckoutSummary(){
       :"";
 
     div.innerHTML=`
-      <img src="${fastImg(item.img)}" loading="lazy" decoding="async">
+      <img src="${fastImg(jiwuLaunchCartPhoto(item))}" loading="lazy" decoding="async">
       <div class="cart-item-info">
         <div class="cart-tag-row">${tagHtml}${getCartVariantTags(item)}</div>
         <div style="font-weight:bold;margin-bottom:2px">${item.name}</div>
