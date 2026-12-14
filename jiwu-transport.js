@@ -51,6 +51,13 @@
   return {url:u,slug:m[1],asset:!!m[2]};
  }
  function replaceOrigin(url,target){return target+url.pathname+url.search;}
+ function isScopedPreview(params){
+  const keys=[...params.keys()];
+  if(params.get('sheet')!=='尚未上架'||params.get('format')!=='gviz'||keys.length!==3||new Set(keys).size!==3)return false;
+  if(params.get('first')==='1')return true;
+  const group=params.get('group');
+  return !!group?.trim()&&group.length<=1000&&!/[\u0000-\u001f\u007f]/.test(group);
+ }
  function abortReason(signal){return signal?.reason||new DOMException('The operation was aborted.','AbortError');}
  function bufferedResponse(response,bytes,signal){
   const headers=new Headers(response.headers);headers.delete('content-encoding');headers.delete('content-length');
@@ -174,11 +181,13 @@
   const target=selected();
   const bufferMode=policy.retry&&original.method!=='HEAD'&&!entry.asset?(entry.slug==='jiwu-public'&&entry.url.searchParams.get('format')==='gviz'?'gviz':'json'):false;
   const isCatalog=original.method==='GET'&&entry.slug==='jiwu-public'&&['商品庫存','最新開團','景品開團','尚未上架'].includes(entry.url.searchParams.get('sheet'));
+  // Let the relay's eight-second deadline finish before abandoning a scoped preview read.
+  const primaryReadTimeout=isCatalog&&isScopedPreview(entry.url.searchParams)?Math.max(readTimeout,9000):readTimeout;
   const attempt=(destination,timeout)=>{
    const trackCatalog=isCatalog&&destination===backup;
    return withTimeout(requestAt(replaceOrigin(entry.url,destination),original,prepared),trackCatalog?90000:timeout,bufferMode,trackCatalog);
   };
-  const readBudget=destination=>policy.longRead||(destination===primary?readTimeout:policy.publicRead?publicReadTimeout:backupTimeout);
+  const readBudget=destination=>policy.longRead||(destination===primary?primaryReadTimeout:policy.publicRead?publicReadTimeout:backupTimeout);
   try{
    const response=await attempt(target,policy.retry?(policy.read?readBudget(target):mutationTimeout):0);
    if(!await failedResponse(response))return response;
@@ -241,5 +250,5 @@
   Object.defineProperty(JiwuWebSocket,Symbol.hasInstance,{value:value=>JiwuWebSocket.prototype.isPrototypeOf(value)||NativeWS.prototype.isPrototypeOf(value)});
   root.WebSocket=JiwuWebSocket;
  }
- root.JIWUTransport=Object.freeze({version:'20261213-catalog-recovery-1',getState:()=>({...state,preferredRoute:preferred}),resolveURL,probePrimary,probePreferred});
+ root.JIWUTransport=Object.freeze({version:'20261215-scoped-preview-budget',getState:()=>({...state,preferredRoute:preferred}),resolveURL,probePrimary,probePreferred});
 })();
