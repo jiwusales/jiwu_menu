@@ -4,10 +4,36 @@
  'use strict';
  const endpoint='https://jiwu-mac-relay.jiwusales.workers.dev/functions/v1/jiwu-public';
  const sheets=['商品庫存','最新開團','景品開團','尚未上架'];
+ const inventoryPages=['CHWBM','CParkBM','CKRUD','NGNBM','UGBM'];
+ const scopeKeys=['group','catalog','first','view'];
  const prefix='/*O_o*/\ngoogle.visualization.Query.setResponse(';
  const maxAge=10*60*1000;
+ const variantPhotoStorage='jiwu-launch-variant-photos-v1';
+ let variantPhotos;
  const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
  const onReady=fn=>document.readyState==='loading'?document.addEventListener('DOMContentLoaded',fn,{once:true}):fn();
+ function storedVariantPhotos(){
+  try{return new Map(JSON.parse(localStorage.getItem(variantPhotoStorage)||'[]'));}
+  catch{return new Map();}
+ }
+ window.addEventListener('storage',event=>{
+  if(event.key===null||event.key===variantPhotoStorage)variantPhotos=null;
+ });
+ window.jiwuCartVariantPhotos={
+  get(key){
+   const url=(variantPhotos??=storedVariantPhotos()).get(key);
+   return typeof url==='string'&&/^https?:\/\//i.test(url)?url:'';
+  },
+  remember(key,url){
+   const known=variantPhotos??=storedVariantPhotos();
+   if(known.get(key)===url)return;
+   const latest=new Map([...known,...storedVariantPhotos()]);
+   latest.delete(key);latest.set(key,url);
+   const bounded=[...latest].slice(-200);
+   variantPhotos=new Map(bounded);
+   try{localStorage.setItem(variantPhotoStorage,JSON.stringify(bounded));}catch{}
+  }
+ };
  function message(box,text,reload){
   const note=document.createElement('div');
   note.style.cssText='display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px;padding:16px 12px;text-align:center;color:#554738;background:#fff9f0;font:14px/1.6 system-ui;overflow-wrap:anywhere';
@@ -35,25 +61,32 @@
    message(box,text,reload);
   });
  }
- function validate(json,sheet){
+ function validate(json,sheet,scope){
   const data=JSON.parse(json),table=data?.table;
   const labels=table?.cols?.map(col=>col.label);
   if(data?.ok!==true||data.status!=='ok'||!Array.isArray(table?.rows)||!labels?.includes('名稱')||
      !labels.includes(sheet==='商品庫存'?'IP':'團名')||!table.rows.every(row=>Array.isArray(row.c)))throw Error('Invalid catalog');
-  return json;
+  if(scope){
+   const [key,value]=scope;
+   if(!data.scope||Object.keys(data.scope).length!==1||data.scope[key]!==value)throw Error('Invalid catalog scope');
+   if((key==='group'||key==='first')&&(!Array.isArray(data.groups)||!data.groups.every(group=>typeof group==='string'&&group)))
+    throw Error('Invalid catalog groups');
+  }else if(data.scope!==undefined)throw Error('Unexpected catalog scope');
+  return data;
  }
  function response(json,gviz){
   return new Response(gviz?prefix+json+');':json,{headers:{'Content-Type':gviz?'application/javascript':'application/json'}});
  }
- // One verified table per sheet across the storefront. Never store order data,
- // private headers or customer details. JSON and GViz have the same table.
- async function readCache(key,sheet){
+ // JSON and GViz share a verified table for the same sheet and scope.
+ async function readCache(key,sheet,scope){
   try{
    const cache=await caches.open('jiwu-menu-v1'),entry=await cache.match(key);
    if(!entry)return null;
    const at=Number(entry.headers.get('x-saved-at')),age=Date.now()-at;
    if(!at||age<0||age>maxAge){await cache.delete(key);return null;}
-   return {at,json:validate(await entry.text(),sheet)};
+   const json=await entry.text();
+   validate(json,sheet,scope);
+   return {at,json};
   }catch{return null;}
  }
  async function saveCache(key,json,at){
@@ -68,13 +101,27 @@
  window.jiwuReadCatalog=async function(input,init={},updates){
   if(updates)updates.next=null;
   const url=new URL(input,location.href),sheet=url.searchParams.get('sheet'),format=url.searchParams.get('format')||'json';
+  const selectors=scopeKeys.filter(key=>url.searchParams.has(key));
+  const [selector]=selectors,selection=selector&&url.searchParams.get(selector);
   if(typeof input!=='string'||url.origin+url.pathname!==endpoint||url.username||url.password||url.hash||
     !sheets.includes(sheet)||!['json','gviz'].includes(format)||url.searchParams.getAll('sheet').length!==1||
-    url.searchParams.getAll('format').length>1||[...url.searchParams.keys()].some(k=>!['sheet','format'].includes(k))||
+    url.searchParams.getAll('format').length>1||selectors.length>1||
+    (selector&&url.searchParams.getAll(selector).length!==1)||
+    [...url.searchParams.keys()].some(key=>key!=='sheet'&&key!=='format'&&!scopeKeys.includes(key))||
     Object.keys(init).some(k=>!['signal','cache'].includes(k)))return fetch(input,init);
-  const gviz=format==='gviz',key=new URL('./.catalog/'+encodeURIComponent(sheet),location.href).href;
+  if((selector==='group'&&(sheet==='商品庫存'||!selection))||
+     (selector==='first'&&(sheet==='商品庫存'||selection!=='1'))||
+     (selector==='view'&&(sheet!=='最新開團'||selection!=='banners'))||
+     (selector==='catalog'&&(sheet!=='商品庫存'||!inventoryPages.includes(selection))))return fetch(input,init);
+  const scope=selector?[selector,selector==='first'?true:selection]:null;
+  const gviz=format==='gviz',cacheURL=new URL('./.catalog/'+encodeURIComponent(sheet),location.href);
+  if(selector)cacheURL.searchParams.set(selector,selection);
+  const key=cacheURL.href;
   const signal=init.signal;
-  const waiting=text=>{const el=document.querySelector('[data-jiwu-wait]');if(el)el.textContent=text;};
+  const waiting=text=>{
+   if(signal?.aborted||(updates?.isCurrent&&!updates.isCurrent()))return;
+   const el=document.querySelector('[data-jiwu-wait]');if(el)el.textContent=text;
+  };
   const slow=setTimeout(()=>waiting('正在讀取商品，連線較慢，請稍候…'),3000);
   const live=(async()=>{
    const started=Date.now();
@@ -88,10 +135,13 @@
      }
      const text=await result.text();
      if(gviz&&(!text.startsWith(prefix)||!text.endsWith(');')))throw Error('Incomplete GViz');
-     const json=validate(gviz?text.slice(prefix.length,-2):text,sheet);
+     const json=gviz?text.slice(prefix.length,-2):text;
+     const data=validate(json,sheet,scope);
      if(signal?.aborted)throw signal.reason;
-     void saveCache(key,json,started);
-     return {json};
+     const offline=result.headers.get('x-jiwu-offline-snapshot')==='1';
+     const at=offline?Date.parse(result.headers.get('x-jiwu-snapshot-saved-at')):started;
+     if(!offline&&(selector!=='group'||data.groups.includes(selection)))void saveCache(key,json,at);
+     return {json,offline,at};
     }catch(error){
      if(attempt||signal?.aborted||Date.now()-started>30000)throw error;
      waiting('連線中斷，正在重新讀取商品…');
@@ -99,14 +149,17 @@
     }
    }
   })().catch(error=>({error})).finally(()=>clearTimeout(slow));
-  const cached=Promise.race([readCache(key,sheet),wait(1200).then(()=>null)]);
-  const first=await Promise.race([live,wait(1800).then(()=>null)]);
+  const cached=Promise.race([readCache(key,sheet,scope),wait(1200).then(()=>null)]);
+  const fallback=scope&&updates?cached.then(entry=>entry&&{cached:entry}):wait(1800).then(()=>null);
+  const first=await Promise.race([live,fallback]);
   if(first?.rejected)return first.rejected;
-  if(first?.json)return response(first.json,gviz);
-  const backup=await cached;
+  if(first?.json&&!first.offline)return response(first.json,gviz);
+  const backup=first?.cached||await cached;
   if(signal?.aborted)throw signal.reason;
+  if(first?.offline&&(!backup||first.at>backup.at))return response(first.json,gviz);
   if(backup&&updates){
-   updates.next=live.then(result=>!signal?.aborted&&result.json&&result.json!==backup.json?result.json:null);
+   updates.next=live.then(result=>!signal?.aborted&&result.json&&result.json!==backup.json&&
+    (!result.offline||result.at>backup.at)?result.json:null);
    return response(backup.json,gviz);
   }
   if(backup){
@@ -115,7 +168,7 @@
    notice(label+'正在更新…');
    void live.then(result=>{
     if(result.json===backup.json)notice('');
-    else notice(result.json?'商品資料已更新，請重新載入。':label+'即時更新失敗，請重新載入。',true);
+    else notice(result.json&&(!result.offline||result.at>backup.at)?'商品資料已更新，請重新載入。':label+'即時更新失敗，請重新載入。',true);
    });
    return response(backup.json,gviz);
   }
@@ -123,6 +176,16 @@
   if(result.error)throw result.error;
   return result.rejected||response(result.json,gviz);
  };
+ function waitForPicker(signal){
+  const picking=()=>document.querySelector('.variant-overlay,.jiwu-format-overlay,.card-overlay');
+  if(signal?.aborted||!picking())return;
+  return new Promise(resolve=>{
+   function finish(){observer.disconnect();signal?.removeEventListener('abort',finish);resolve();}
+   const observer=new MutationObserver(()=>{if(!picking())finish();});
+   observer.observe(document.body,{childList:true});
+   signal?.addEventListener('abort',finish,{once:true});
+  });
+ }
  window.jiwuShowLaunchCatalog=async function(text,updates,render){
   const next=updates.next;
   updates.next=null;
@@ -136,13 +199,109 @@
   const fresh=next&&await next;
   if(!fresh)return;
   // The picker holds references to the current card. Wait for it to close.
-  const picking=()=>document.querySelector('.variant-overlay,.jiwu-format-overlay,.card-overlay');
-  if(picking())await new Promise(resolve=>{
-   const observer=new MutationObserver(()=>{
-    if(!picking()){observer.disconnect();resolve();}
-   });
-   observer.observe(document.body,{childList:true});
-  });
+  await waitForPicker();
   try{render(JSON.parse(fresh),true);}catch(error){console.error(error);}
+ };
+ window.jiwuCreateLaunchReader=function({endpoint,sheet,resolveShort,fallbackToFirst=false}){
+  let current;
+  function navigate(page,group){
+   page.searchParams.delete('short');
+   page.searchParams.set('group',group);
+   history.replaceState(history.state,'',page);
+  }
+  async function read(request,group){
+   const url=new URL(endpoint);
+   url.searchParams.set('sheet',sheet);
+   url.searchParams.set('format','gviz');
+   url.searchParams.set(group?'group':'first',group||'1');
+   const updates={isCurrent:()=>current===request&&!request.expired};
+   const response=await window.jiwuReadCatalog(url.href,request.signal?{signal:request.signal}:{},updates);
+   if(!response.ok)throw Error('商品資料暫時無法讀取');
+   const text=await response.text();
+   return {group,data:JSON.parse(text.slice(prefix.length,-2)),next:updates.next};
+  }
+  function start(){
+   current?.controller?.abort();
+   const controller=typeof AbortController==='function'?new AbortController():null;
+   const page=new URL(location.href);
+   const request={controller,signal:controller?.signal,originalHref:page.href};
+   current=request;
+   request.pending=(async()=>{
+    let group=page.searchParams.get('group')||'';
+    const code=page.searchParams.get('short');
+    if(code&&resolveShort){
+     group=await resolveShort(code,request.signal);
+     if(current!==request||request.expired)return;
+     navigate(page,group);
+     request.resolvedHref=page.href;
+    }
+    return read(request,group);
+   })();
+   request.pending.catch(()=>{});
+   return request;
+  }
+  let initial=start();
+  return async function load(render,showError){
+   const box=document.getElementById('items-wrapper');
+   if(box)box.innerHTML='<p role="status" data-jiwu-wait style="text-align:center;padding:24px 12px">商品載入中…</p>';
+   const request=initial&&(initial.originalHref===location.href||initial.resolvedHref===location.href)?initial:start();
+   initial=null;
+   let timer;
+   const expired=new Promise((resolve,reject)=>{
+    timer=setTimeout(()=>{
+     request.expired=true;
+     reject(Error('商品資料讀取逾時'));
+     request.controller?.abort();
+    },105000);
+   });
+   try{
+    const display=(async()=>{
+     let result=await request.pending;
+     if(current!==request||request.expired)return;
+     if(result.group&&!result.data.groups.includes(result.group)){
+      if(result.next){
+       const latest=await result.next;
+       if(current!==request||request.expired)return;
+       if(latest)result={...result,data:JSON.parse(latest),next:null};
+      }
+      if(!result.data.groups.includes(result.group)){
+       if(!fallbackToFirst)throw Error('此團目前沒有可訂購的商品，請稍後再試或聯絡官方 LINE。');
+       if(result.data.groups.length)result=await read(request,'');
+      }
+     }
+     if(current!==request||request.expired||request.signal?.aborted)return;
+     const selected=result.data.groups.includes(result.group)?result.group:result.data.groups[0];
+     const page=new URL(location.href);
+     if(!page.searchParams.get('group')&&selected){navigate(page,selected);}
+     render(result.data,false,selected);
+     return {next:result.next,selected,usesFirst:!result.group};
+    })();
+    const visible=await Promise.race([display,expired]);
+    clearTimeout(timer);
+    if(!visible?.next)return;
+    const update=await visible.next;
+    if(!update||current!==request)return;
+    const data=JSON.parse(update);
+    if(visible.usesFirst&&data.groups[0]!==visible.selected)return;
+    await waitForPicker(request.signal);
+    if(current===request&&!request.signal?.aborted){
+     try{render(data,true,visible.selected);}catch(error){console.error(error);}
+    }
+   }catch(error){if(current===request)showError(error);}
+   finally{clearTimeout(timer);}
+  };
+ };
+ window.jiwuRenderLaunchLinks=function(nav,groups,selected,select){
+  nav.replaceChildren(...groups.map(group=>{
+   const link=document.createElement('a'),page=new URL(location.href);
+   page.searchParams.delete('short');page.searchParams.set('group',group);
+   link.href=page.href;link.textContent=group;
+   link.classList.toggle('active-role',selected===group);
+   link.onclick=event=>{
+    if(event.button||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+    event.preventDefault();select(group);
+   };
+   return link;
+  }));
  };
 })();

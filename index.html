@@ -20,7 +20,7 @@
 <script id="jiwu-failover-config">window.JIWU_FAILOVER_CONFIG={"primaryOrigin":"https://jiwu-mac-relay.jiwusales.workers.dev","backupOrigin":"https://jiwu-api.eu1.netbird.services","preferredRoute":"primary"};</script>
 <script id="jiwu-failover-transport" src="jiwu-transport.js?v=20261213-catalog-recovery-1"></script>
 <!-- JIWU_FAILOVER:END -->
-<script src="catalog-reader.js?v=20261213-catalog-recovery-1"></script>
+<script src="catalog-reader.js?v=20261215-scoped-catalog"></script>
 
 <script id="jiwu-friendly-errors">
 // Display wording only: original errors remain available to retry/offline logic.
@@ -51,7 +51,7 @@ window.jiwuErrorText=function(error,kind){
   
 <script>
 // 首頁開團資料與圖片並行下載。
-const homeCatalogRequest=jiwuReadCatalog('https://jiwu-mac-relay.jiwusales.workers.dev/functions/v1/jiwu-public?sheet=最新開團',{cache:'no-store'})
+const homeCatalogRequest=jiwuReadCatalog('https://jiwu-mac-relay.jiwusales.workers.dev/functions/v1/jiwu-public?sheet=最新開團&view=banners',{cache:'no-store'})
   .then(response=>{if(!response.ok)throw new Error('資料暫時逃跑ㄌ，小法師捕捉中請稍等(๑⁼̴̀д⁼̴́๑)');return response.json();});
 homeCatalogRequest.catch(()=>{});
 </script>
@@ -177,10 +177,6 @@ homeCatalogRequest.catch(()=>{});
   const dotsContainer=document.getElementById('carousel-dots');
   const previousButton=document.getElementById('carousel-prev');
   const nextButton=document.getElementById('carousel-next');
-
-  const SHEET_ID='10Q4EOGZPMsu9WOyabxZjU8j6QNuGduM8L-h_mZ10ypQ';
-  const SHEET_NAME='最新開團';
-  const API_URL='https://jiwu-mac-relay.jiwusales.workers.dev/functions/v1/jiwu-public?sheet=最新開團';
 
   let allRows=[],columns=0,dragged=false,pageCount=0,settleTimer,touching=false;
   const fallback='https://raw.githubusercontent.com/jiwusales/imgh/main/images/img_20260927162319_04b00fa2.png';

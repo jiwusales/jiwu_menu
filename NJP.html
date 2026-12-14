@@ -20,7 +20,7 @@
 <script id="jiwu-failover-config">window.JIWU_FAILOVER_CONFIG={"primaryOrigin":"https://jiwu-mac-relay.jiwusales.workers.dev","backupOrigin":"https://jiwu-api.eu1.netbird.services","preferredRoute":"primary"};</script>
 <script id="jiwu-failover-transport" src="jiwu-transport.js?v=20261213-catalog-recovery-1"></script>
 <!-- JIWU_FAILOVER:END -->
-<script src="catalog-reader.js?v=20261213-catalog-recovery-1"></script>
+<script src="catalog-reader.js?v=20261215-scoped-catalog"></script>
 
 <script id="jiwu-friendly-errors">
 // Display wording only: original errors remain available to retry/offline logic.
@@ -50,10 +50,7 @@ window.jiwuErrorText=function(error,kind){
 <meta property="og:type" content="website">
 <script>
 const CONFIG={THEME_COLOR:"#ffffff",ACTIVE_COLOR:"#f5b080",SHEET_ID:"10Q4EOGZPMsu9WOyabxZjU8j6QNuGduM8L-h_mZ10ypQ",SHEET_NAME:"景品開團",TOP_BAR_TEXT:" ",LINE_MSG_URL:"https://line.me/R/oaMessage/@tei8245t/?",DEPLOY_URL:"https://jiwu-mac-relay.jiwusales.workers.dev/functions/v1/jiwu-public",VISIBLE_STOCK_TAGS:["預訂","SOLD OUT"]};
-// 商品資料先下載，不等待選單、QR 圖與其他頁面圖片。
-const catalogDataRequest=jiwuReadCatalog(`${CONFIG.DEPLOY_URL}?format=gviz&sheet=${encodeURIComponent(CONFIG.SHEET_NAME)}`)
-  .then(response=>{if(!response.ok)throw new Error('資料暫時逃跑ㄌ，小法師捕捉中請稍等(๑⁼̴̀д⁼̴́๑)');return response.text();});
-catalogDataRequest.catch(()=>{});
+const loadLaunchCatalog=jiwuCreateLaunchReader({endpoint:CONFIG.DEPLOY_URL,sheet:CONFIG.SHEET_NAME,fallbackToFirst:true});
 </script>
 
 <style>
@@ -152,21 +149,24 @@ function getCartSourceName(i){return String(i.groupName||i.ipName||i.ip||i.group
 function getUrlGroup(){return new URLSearchParams(location.search).get("group")||""}
 
 function loadData(){
-  return catalogDataRequest.then(t=>{try{
-const data=JSON.parse(t.substr(47).slice(0,-2)),H={group:"團名",role:"角色",name:"名稱",originalPrice:"原價",price:"售價",stock:"庫存",launchItemId:"商品ID",status:"狀態",sn:"貨號",img:"圖片",url:"商品網址",size:"尺寸",format:"格式",groupNote:"備註",productNote:"商品備註",banner:"首圖",color:"主色系"},labels=(data.table.cols||[]).map(c=>String(c.label||"").trim()),C={};
+  return loadLaunchCatalog(renderLaunchCatalog,error=>{jiwuCatalogError();console.error(error);});
+}
+function renderLaunchCatalog(data,refresh,group){
+const H={group:"團名",role:"角色",name:"名稱",originalPrice:"原價",price:"售價",stock:"庫存",launchItemId:"商品ID",status:"狀態",sn:"貨號",img:"圖片",url:"商品網址",size:"尺寸",format:"格式",groupNote:"備註",productNote:"商品備註",banner:"首圖",color:"主色系"},labels=(data.table.cols||[]).map(c=>String(c.label||"").trim()),C={};
 Object.keys(H).forEach(k=>C[k]=labels.indexOf(H[k]));
 const v=(r,i)=>i===-1||!r.c||!r.c[i]?"":String(r.c[i].v??r.c[i].f??"").trim();
 let g="",banner="",color="",note="";groupSettings={};
 const raw=data.table.rows.map(r=>{const rg=v(r,C.group);if(rg){g=rg;banner=v(r,C.banner)||banner;color=v(r,C.color)||color;note=v(r,C.groupNote)||note;groupSettings[g]={banner,color,note}}return{group:g,role:v(r,C.role)||" ",name:v(r,C.name),originalPrice:v(r,C.originalPrice),price:v(r,C.price),stock:v(r,C.stock),launchItemId:v(r,C.launchItemId),status:v(r,C.status),sn:v(r,C.sn),img:v(r,C.img)||"https://raw.githubusercontent.com/jiwusales/imgh/main/images_1350/image_885310d2.png",url:v(r,C.url),size:v(r,C.size),format:v(r,C.format),productNote:v(r,C.productNote)}});
 allItems=raw.filter(i=>i.group&&String(i.name).trim());
-allGroups=[...new Set(allItems.map(i=>i.group))];
-const ug=getUrlGroup();selectedGroup=allGroups.includes(ug)?ug:allGroups[0];
-if(!ug&&selectedGroup){const u=new URL(location.href);u.searchParams.set("group",selectedGroup);history.replaceState({},"",u.pathname+"?"+u.searchParams)}
-renderGroupNav();applyGroupSettings(selectedGroup);renderItems();updateCartUI();
-}catch(e){console.error(e);jiwuCatalogError()}}).catch(()=>jiwuCatalogError());
+allGroups=data.groups;
+selectedGroup=group;
+renderGroupNav();applyGroupSettings(selectedGroup);renderItems();if(!refresh)updateCartUI();
 }
 
-window.addEventListener("popstate",()=>{const g=getUrlGroup();if(allGroups.includes(g)&&g!==selectedGroup){selectedGroup=g;renderGroupNav();applyGroupSettings(g);renderItems();scrollTo({top:0,behavior:"smooth"})}});
+window.addEventListener('popstate',()=>{
+  loadData();
+  window.scrollTo({top:0,behavior:'smooth'});
+});
 
 function renderBanner(url){document.getElementById("banner-wrapper").innerHTML=(url||"").trim()?`<img src="${window.jiwuImageURL(url.trim())}">`:""}
 function applyGroupSettings(g){const s=groupSettings[g]||{};let c=(s.color||CONFIG.THEME_COLOR).trim();if(c&&!c.startsWith("#"))c="#"+c;document.documentElement.style.setProperty("--theme-color",c);CONFIG.THEME_COLOR=c;document.getElementById("top-msg").textContent=(s.note||CONFIG.TOP_BAR_TEXT).trim();renderBanner(s.banner||"")}
@@ -439,8 +439,19 @@ try{const cartData=cart.map(i=>{const s=getCartSourceName(i);return{...i,ip:s,ip
 cart=[];saveCart();updateCartUI();document.getElementById("step-1").style.display="none";document.getElementById("step-2").style.display="block";
 }
 
-function renderGroupNav(){document.getElementById("dynamic-nav").innerHTML=allGroups.map(g=>`<a class="${selectedGroup===g?"active-role":""}" onclick='selectGroup(${JSON.stringify(g)})'>${g}</a>`).join("")}
-function selectGroup(g){if(!allGroups.includes(g)||g===selectedGroup)return;selectedGroup=g;scrollTo({top:0,behavior:"smooth"});renderGroupNav();applyGroupSettings(g);renderItems();const u=new URL(location.href);u.searchParams.set("group",g);history.pushState({},"",u.pathname+"?"+u.searchParams)}
+function renderGroupNav(){
+  jiwuRenderLaunchLinks(document.getElementById('dynamic-nav'),allGroups,selectedGroup,selectGroup);
+}
+
+function selectGroup(name){
+  if(!allGroups.includes(name)||name===getUrlGroup())return;
+  const url=new URL(location.href);
+  url.searchParams.delete('short');
+  url.searchParams.set('group',name);
+  history.pushState({},'',url);
+  window.scrollTo({top:0,behavior:'smooth'});
+  loadData();
+}
 
 function getStockInfo(item){
   // 庫存欄是整箱內各角色的數量，只用來判斷是否還有預訂名額。

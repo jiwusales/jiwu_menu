@@ -20,7 +20,7 @@
 <script id="jiwu-failover-config">window.JIWU_FAILOVER_CONFIG={"primaryOrigin":"https://jiwu-mac-relay.jiwusales.workers.dev","backupOrigin":"https://jiwu-api.eu1.netbird.services","preferredRoute":"primary"};</script>
 <script id="jiwu-failover-transport" src="jiwu-transport.js?v=20261213-catalog-recovery-1"></script>
 <!-- JIWU_FAILOVER:END -->
-<script src="catalog-reader.js?v=20261214-launch-quiet"></script>
+<script src="catalog-reader.js?v=20261215-scoped-catalog"></script>
 
 <script id="jiwu-friendly-errors">
 // Display wording only: original errors remain available to retry/offline logic.
@@ -64,11 +64,7 @@ const CONFIG={
   DEPLOY_URL:"https://jiwu-mac-relay.jiwusales.workers.dev/functions/v1/jiwu-public",
   VISIBLE_STOCK_TAGS:["現貨","預購","SOLD OUT","暫停收單"]
 };
-// 商品資料先下載，不等待選單、QR 圖與其他頁面圖片。
-const catalogRefresh={};
-const catalogDataRequest=jiwuReadCatalog(`${CONFIG.DEPLOY_URL}?format=gviz&sheet=${encodeURIComponent(CONFIG.SHEET_NAME)}`,{},catalogRefresh)
-  .then(response=>{if(!response.ok)throw new Error('資料暫時逃跑ㄌ，小法師捕捉中請稍等(๑⁼̴̀д⁼̴́๑)');return response.text();});
-catalogDataRequest.catch(()=>{});
+const loadLaunchCatalog=jiwuCreateLaunchReader({endpoint:CONFIG.DEPLOY_URL,sheet:CONFIG.SHEET_NAME,fallbackToFirst:true});
 </script>
 
 <script src="jiwu-data.js?v=20261101-order-content"></script>
@@ -406,10 +402,9 @@ function getUrlGroup(){
 }
 
 function loadData(){
-  return catalogDataRequest.then(t=>jiwuShowLaunchCatalog(t,catalogRefresh,renderLaunchCatalog))
-    .catch(error=>{jiwuCatalogError();console.error(error);});
+  return loadLaunchCatalog(renderLaunchCatalog,error=>{jiwuCatalogError();console.error(error);});
 }
-function renderLaunchCatalog(data,refresh){
+function renderLaunchCatalog(data,refresh,group){
 
       const HEADER_NAMES={
         group:"團名",
@@ -458,7 +453,7 @@ function renderLaunchCatalog(data,refresh){
         const launchGroupId=getV(r,COL.launchGroupId);
         let productConfig={};try{productConfig=JSON.parse(getV(r,COL.launchConfig)||'{}');}catch(_){}
 
-        if(rawGroup!==""&&rawGroup!==lastGroup){
+        if(rawGroup!==""&&(rawGroup!==lastGroup||r.groupStart===true)){
           lastGroup=rawGroup;
           lastLaunchGroupId="";
           sectionIndex++;
@@ -522,7 +517,7 @@ function renderLaunchCatalog(data,refresh){
       });
 
       const launchKey=item=>item.launchGroupId||item.group;
-      const prizeGroups=new Set(rawItems.filter(item=>item.publishToPrize).map(launchKey));
+      const prizeGroups=new Set(data.prizeGroups||rawItems.filter(item=>item.publishToPrize).map(launchKey));
       allItems=rawItems.filter(item=>{
         if(!item.group||!String(item.name).trim())return false;
         const hiddenMarker=item.stock.normalize('NFKC').toLowerCase()==='x';
@@ -532,16 +527,8 @@ function renderLaunchCatalog(data,refresh){
         return {...item,publishToPrize:true,stock:previewPrizeStock(item),preorderQuantity:'',paused:false};
       });
 
-      allGroups=[...new Set(allItems.map(i=>i.group))];
-
-      const urlGroup=getUrlGroup();
-      selectedGroup=urlGroup&&(refresh||allGroups.includes(urlGroup))?urlGroup:allGroups[0];
-
-      if(!urlGroup&&selectedGroup){
-        const url=new URL(location.href);
-        url.searchParams.set('group',selectedGroup);
-        history.replaceState({},'',url.pathname+'?'+url.searchParams.toString());
-      }
+      allGroups=data.groups;
+      selectedGroup=group;
 
       if(!refresh)renderSideMenu();
       renderGroupNav();
@@ -552,14 +539,8 @@ function renderLaunchCatalog(data,refresh){
 }
 
 window.addEventListener('popstate',()=>{
-  const g=getUrlGroup();
-  if(allGroups.includes(g)&&g!==selectedGroup){
-    selectedGroup=g;
-    renderGroupNav();
-    applyGroupSettings(selectedGroup);
-    renderItems();
-    window.scrollTo({top:0,behavior:'smooth'});
-  }
+  loadData();
+  window.scrollTo({top:0,behavior:'smooth'});
 });
 
 function renderBanner(url){
@@ -824,6 +805,8 @@ function addToCart(e,item,tagText,tagBg,tagColor){
 
   const source=(item.group&&String(item.group).trim())?String(item.group).trim():selectedGroup;
 
+  const photo=item.variantId&&item.launchItemId&&jiwuExactLaunchPhoto(item);
+  if(photo)jiwuCartVariantPhotos.remember(jiwuLaunchPhotoKey({...item,groupName:source}),photo);
   cart.push({catalogSheet:CONFIG.SHEET_NAME,
     ...item,
     ip:source,
@@ -1234,13 +1217,21 @@ function jiwuSavedVariantPhotos(item,bySize,photos){
  }
  return slots.size===count?ordered:result;
 }
-// A price check can return the legacy colour-wide photo. Resolve the thumbnail
-// by product and exact variant without changing the order or its quoted fields.
+function jiwuLaunchPhotoKey(item){
+ return JSON.stringify([item.catalogSheet||CONFIG.SHEET_NAME,item.groupName||item.group,item.launchItemId,item.variantId]);
+}
+function jiwuExactLaunchPhoto(item){
+ const parent=allItems.find(product=>product.launchItemId===item.launchItemId&&product.group===(item.groupName||item.group));
+ if(!parent||!jiwuIsTalkingApparel(parent))return '';
+ return jiwuApparelRows(parent).find(row=>row.variantId===item.variantId)?.images?.[0]||'';
+}
+// A quote can replace the photo with a legacy colour-wide image.
 function jiwuLaunchCartPhoto(item){
- if(!item.launchItemId||!item.variantId||item.catalogSheet&&item.catalogSheet!==CONFIG.SHEET_NAME)return item.img;
- const parent=allItems.find(p=>p.launchItemId===item.launchItemId&&p.group===(item.groupName||item.group));
- if(!parent||!jiwuIsTalkingApparel(parent))return item.img;
- return jiwuApparelRows(parent).find(row=>row.variantId===item.variantId)?.images?.[0]||item.img;
+ if(!item.launchItemId||!item.variantId)return item.img;
+ const key=jiwuLaunchPhotoKey(item);
+ const exact=(!item.catalogSheet||item.catalogSheet===CONFIG.SHEET_NAME)&&jiwuExactLaunchPhoto(item);
+ if(exact){jiwuCartVariantPhotos.remember(key,exact);return exact;}
+ return jiwuCartVariantPhotos.get(key)||item.img;
 }
 function jiwuApparelRows(item){
  const options=item?.apparelOptions;
@@ -2021,39 +2012,17 @@ async function handleFinalCheckout(){
 }
 
 function renderGroupNav(){
-  const nav=document.getElementById('dynamic-nav');
-
-  nav.innerHTML=allGroups.map(g=>{
-    const isSelected=selectedGroup===g;
-    const safeName=g.replace(/'/g,"\\'");
-
-    return`<a class="${isSelected?'active-role':''}" onclick="selectGroup('${safeName}')">${g}</a>`;
-  }).join('');
+  jiwuRenderLaunchLinks(document.getElementById('dynamic-nav'),allGroups,selectedGroup,selectGroup);
 }
 
 function selectGroup(name){
-  if(!allGroups.includes(name)||name===selectedGroup)return;
-
-  selectedGroup=name;
-
-  window.scrollTo({
-    top:0,
-    behavior:'smooth'
-  });
-
-  renderGroupNav();
-  applyGroupSettings(selectedGroup);
-  renderItems();
-
+  if(!allGroups.includes(name)||name===getUrlGroup())return;
   const url=new URL(location.href);
-
+  url.searchParams.delete('short');
   url.searchParams.set('group',name);
-
-  history.pushState(
-    {},
-    '',
-    url.pathname+'?'+url.searchParams.toString()
-  );
+  history.pushState({},'',url);
+  window.scrollTo({top:0,behavior:'smooth'});
+  loadData();
 }
 
 function getStockInfo(item){

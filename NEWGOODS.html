@@ -22,7 +22,7 @@
 <script id="jiwu-failover-config">window.JIWU_FAILOVER_CONFIG={"primaryOrigin":"https://jiwu-mac-relay.jiwusales.workers.dev","backupOrigin":"https://jiwu-api.eu1.netbird.services","preferredRoute":"primary","publicReadTimeoutMs":45000};</script>
 <script id="jiwu-failover-transport" src="jiwu-transport.js?v=20261213-catalog-recovery-1"></script>
 <!-- JIWU_FAILOVER:END -->
-<script src="catalog-reader.js?v=20261214-launch-quiet"></script>
+<script src="catalog-reader.js?v=20261215-scoped-catalog"></script>
 
 <script id="jiwu-friendly-errors">
 // Display wording only: original errors remain available to retry/offline logic.
@@ -66,26 +66,28 @@ const CONFIG={
   DEPLOY_URL:"https://jiwu-mac-relay.jiwusales.workers.dev/functions/v1/jiwu-public",
   VISIBLE_STOCK_TAGS:["現貨","預購","SOLD OUT","暫停收單"]
 };
-const catalogRefresh={};
-async function requestGroupResource(url,type,timeout=105000){
+async function resolveShortGroup(code,signal){
+  if(!/^[a-f0-9]{6,8}$/.test(code))throw Error('短網址格式不正確');
+  const url='https://jiwu-mac-relay.jiwusales.workers.dev/functions/v1/jiwu-short-links?code='+encodeURIComponent(code);
   const controller=typeof AbortController==='function'?new AbortController():null;
+  const cancel=()=>controller?.abort();
+  signal?.addEventListener('abort',cancel,{once:true});
   let timer;
   const expired=new Promise((resolve,reject)=>{
-    timer=setTimeout(()=>{
-      const error=new Error('資料暫時逃跑ㄌ，小法師捕捉中請稍等(๑⁼̴̀д⁼̴́๑)');error.name='TimeoutError';
-      reject(error);if(controller)controller.abort();
-    },timeout);
+    timer=setTimeout(()=>{reject(Error('資料讀取逾時'));cancel();},60000);
   });
-  const init=controller?{signal:controller.signal}:{};
-  const pending=Promise.resolve().then(()=>type==='text'?jiwuReadCatalog(url,init,catalogRefresh):fetch(url,init)).then(response=>
-    response[type]().then(data=>({response,data}))
-  );
-  // 期限涵蓋下載回應內容；舊 WebView 沒有 AbortController 時也會結束等待。
-  try{return await Promise.race([pending,expired]);}finally{clearTimeout(timer);}
+  try{
+    const request=fetch(url,controller?{signal:controller.signal}:{}).then(async response=>({response,data:await response.json()}));
+    const {response,data}=await Promise.race([request,expired]);
+    if(!response.ok||!data.ok)throw Error(data.error||'無法開啟此團');
+    const target=new URL(data.url),group=target.searchParams.get('group');
+    if(target.origin!==location.origin||target.pathname!=='/jiwu_menu/NEWGOODS.html'||!group)throw Error('開團連結無效');
+    return group;
+  }finally{
+    clearTimeout(timer);signal?.removeEventListener('abort',cancel);
+  }
 }
-// 提早下載商品資料；首次顯示後，重新載入仍會發出新的請求。
-let initialCatalogDataRequest = requestGroupResource(`${CONFIG.DEPLOY_URL}?format=gviz&sheet=${encodeURIComponent(CONFIG.SHEET_NAME)}`,'text').then(({response,data})=>{if(!response.ok)throw Error('資料暫時逃跑ㄌ，小法師捕捉中請稍等(๑⁼̴̀д⁼̴́๑)');return data;});
-initialCatalogDataRequest.catch(()=>{});
+const loadLaunchCatalog=jiwuCreateLaunchReader({endpoint:CONFIG.DEPLOY_URL,sheet:CONFIG.SHEET_NAME,resolveShort:resolveShortGroup});
 </script>
 
 <script src="jiwu-data.js?v=20261101-order-content" defer></script>
@@ -467,17 +469,6 @@ function getUrlGroup(){
   return new URLSearchParams(location.search).get('group')||'';
 }
 
-async function resolveShortGroup(){
-  const page=new URL(location.href),code=page.searchParams.get('short');
-  if(!code)return;
-  if(!/^[a-f0-9]{6,8}$/.test(code))throw Error('短網址格式不正確');
-  const {response,data}=await requestGroupResource('https://jiwu-mac-relay.jiwusales.workers.dev/functions/v1/jiwu-short-links?code='+encodeURIComponent(code),'json',60000);
-  if(!response.ok||!data.ok)throw Error(data.error||'無法開啟此團');
-  const target=new URL(data.url),group=target.searchParams.get('group');
-  if(target.origin!==location.origin||target.pathname!=='/jiwu_menu/NEWGOODS.html'||!group)throw Error('開團連結無效');
-  page.searchParams.delete('short');page.searchParams.set('group',group);
-  history.replaceState({},'',page.pathname+'?'+page.searchParams.toString());
-}
 function showGroupLoadError(error){
   const box=document.getElementById('items-wrapper');
   box.textContent='';
@@ -487,14 +478,9 @@ function showGroupLoadError(error){
   box.appendChild(message);box.appendChild(retry);console.error(error);
 }
 function loadData(){
-  const box=document.getElementById('items-wrapper');box.innerHTML='<p role="status" data-jiwu-wait style="text-align:center;padding:24px 12px">商品載入中…</p>';
-  const url=`https://jiwu-mac-relay.jiwusales.workers.dev/functions/v1/jiwu-public?format=gviz&sheet=${encodeURIComponent(CONFIG.SHEET_NAME)}`;
-
-  const pending=initialCatalogDataRequest;initialCatalogDataRequest=null;
-  return Promise.all([pending || requestGroupResource(url,'text').then(({response,data})=>{if(!response.ok)throw Error('資料暫時逃跑ㄌ，小法師捕捉中請稍等(๑⁼̴̀д⁼̴́๑)');return data;}),resolveShortGroup()])
-    .then(([t])=>jiwuShowLaunchCatalog(t,catalogRefresh,renderLaunchCatalog)).catch(showGroupLoadError);
+  return loadLaunchCatalog(renderLaunchCatalog,showGroupLoadError);
 }
-function renderLaunchCatalog(data,refresh){
+function renderLaunchCatalog(data,refresh,group){
 
       const HEADER_NAMES={
         group:"團名",
@@ -541,7 +527,7 @@ function renderLaunchCatalog(data,refresh){
         const rawColor=getV(r,COL.color);
         let productConfig={};try{productConfig=JSON.parse(getV(r,COL.launchConfig)||'{}');}catch(_){}
 
-        if(rawGroup!==""&&rawGroup!==lastGroup){
+        if(rawGroup!==""&&(rawGroup!==lastGroup||r.groupStart===true)){
           lastGroup=rawGroup;
           sectionIndex++;
           sectionBanner="";
@@ -604,17 +590,8 @@ function renderLaunchCatalog(data,refresh){
         return !((stockVal==='x'||stockVal==='ｘ')&&item.draftHidden);
       });
 
-      allGroups=[...new Set(allItems.map(i=>i.group))];
-
-      const urlGroup=getUrlGroup();
-      if(!refresh&&urlGroup&&!allGroups.includes(urlGroup))throw Error('此團目前沒有可訂購的商品，請稍後再試或聯絡官方 LINE。');
-      selectedGroup=urlGroup&&(refresh||allGroups.includes(urlGroup))?urlGroup:allGroups[0];
-
-      if(!urlGroup&&selectedGroup){
-        const url=new URL(location.href);
-        url.searchParams.set('group',selectedGroup);
-        history.replaceState({},'',url.pathname+'?'+url.searchParams.toString());
-      }
+      allGroups=data.groups;
+      selectedGroup=group;
 
       if(!refresh)renderSideMenu();
       renderGroupNav();
@@ -625,14 +602,8 @@ function renderLaunchCatalog(data,refresh){
 }
 
 window.addEventListener('popstate',()=>{
-  const g=getUrlGroup();
-  if(allGroups.includes(g)&&g!==selectedGroup){
-    selectedGroup=g;
-    renderGroupNav();
-    applyGroupSettings(selectedGroup);
-    renderItems();
-    window.scrollTo({top:0,behavior:'smooth'});
-  }
+  loadData();
+  window.scrollTo({top:0,behavior:'smooth'});
 });
 
 function renderBanner(url){
@@ -899,6 +870,8 @@ function addToCart(e,item,tagText,tagBg,tagColor){
 
   const source=(item.group&&String(item.group).trim())?String(item.group).trim():selectedGroup;
 
+  const photo=item.variantId&&item.launchItemId&&jiwuExactLaunchPhoto(item);
+  if(photo)jiwuCartVariantPhotos.remember(jiwuLaunchPhotoKey({...item,groupName:source}),photo);
   cart.push({catalogSheet:CONFIG.SHEET_NAME,
     ...item,
     ip:source,
@@ -1287,13 +1260,21 @@ function jiwuSavedVariantPhotos(item,bySize,photos){
  }
  return slots.size===count?ordered:result;
 }
-// A price check can return the legacy colour-wide photo. Resolve the thumbnail
-// by product and exact variant without changing the order or its quoted fields.
+function jiwuLaunchPhotoKey(item){
+ return JSON.stringify([item.catalogSheet||CONFIG.SHEET_NAME,item.groupName||item.group,item.launchItemId,item.variantId]);
+}
+function jiwuExactLaunchPhoto(item){
+ const parent=allItems.find(product=>product.launchItemId===item.launchItemId&&product.group===(item.groupName||item.group));
+ if(!parent||!jiwuIsTalkingApparel(parent))return '';
+ return jiwuApparelRows(parent).find(row=>row.variantId===item.variantId)?.images?.[0]||'';
+}
+// A quote can replace the photo with a legacy colour-wide image.
 function jiwuLaunchCartPhoto(item){
- if(!item.launchItemId||!item.variantId||item.catalogSheet&&item.catalogSheet!==CONFIG.SHEET_NAME)return item.img;
- const parent=allItems.find(p=>p.launchItemId===item.launchItemId&&p.group===(item.groupName||item.group));
- if(!parent||!jiwuIsTalkingApparel(parent))return item.img;
- return jiwuApparelRows(parent).find(row=>row.variantId===item.variantId)?.images?.[0]||item.img;
+ if(!item.launchItemId||!item.variantId)return item.img;
+ const key=jiwuLaunchPhotoKey(item);
+ const exact=(!item.catalogSheet||item.catalogSheet===CONFIG.SHEET_NAME)&&jiwuExactLaunchPhoto(item);
+ if(exact){jiwuCartVariantPhotos.remember(key,exact);return exact;}
+ return jiwuCartVariantPhotos.get(key)||item.img;
 }
 function jiwuApparelRows(item){
  const options=item?.apparelOptions;
@@ -2105,39 +2086,17 @@ async function handleFinalCheckout(){
 }
 
 function renderGroupNav(){
-  const nav=document.getElementById('dynamic-nav');
-
-  nav.innerHTML=allGroups.map(g=>{
-    const isSelected=selectedGroup===g;
-    const safeName=g.replace(/'/g,"\\'");
-
-    return`<a class="${isSelected?'active-role':''}" onclick="selectGroup('${safeName}')">${g}</a>`;
-  }).join('');
+  jiwuRenderLaunchLinks(document.getElementById('dynamic-nav'),allGroups,selectedGroup,selectGroup);
 }
 
 function selectGroup(name){
-  if(!allGroups.includes(name)||name===selectedGroup)return;
-
-  selectedGroup=name;
-
-  window.scrollTo({
-    top:0,
-    behavior:'smooth'
-  });
-
-  renderGroupNav();
-  applyGroupSettings(selectedGroup);
-  renderItems();
-
+  if(!allGroups.includes(name)||name===getUrlGroup())return;
   const url=new URL(location.href);
-
+  url.searchParams.delete('short');
   url.searchParams.set('group',name);
-
-  history.pushState(
-    {},
-    '',
-    url.pathname+'?'+url.searchParams.toString()
-  );
+  history.pushState({},'',url);
+  window.scrollTo({top:0,behavior:'smooth'});
+  loadData();
 }
 
 function getStockInfo(item){

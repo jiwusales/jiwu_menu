@@ -20,7 +20,7 @@
 <script id="jiwu-failover-config">window.JIWU_FAILOVER_CONFIG={"primaryOrigin":"https://jiwu-mac-relay.jiwusales.workers.dev","backupOrigin":"https://jiwu-api.eu1.netbird.services","preferredRoute":"primary"};</script>
 <script id="jiwu-failover-transport" src="jiwu-transport.js?v=20261213-catalog-recovery-1"></script>
 <!-- JIWU_FAILOVER:END -->
-<script src="catalog-reader.js?v=20261213-catalog-recovery-1"></script>
+<script src="catalog-reader.js?v=20261215-scoped-catalog"></script>
 
 <script id="jiwu-friendly-errors">
 // Display wording only: original errors remain available to retry/offline logic.
@@ -59,6 +59,7 @@ window.jiwuErrorText=function(error,kind){
       THEME_COLOR: "#2ec7d1",                                  // 主要色系
       ACTIVE_COLOR: "#f5b080",                                 // 高亮 / 啟用色系
       SHEET_ID: "10Q4EOGZPMsu9WOyabxZjU8j6QNuGduM8L-h_mZ10ypQ", // Google 試算表 ID
+      CATALOG_KEY: "CKRUD",
       SHEET_NAME: "商品庫存",                                   // 分頁名稱
       TOP_BAR_TEXT: "娃類目前都是受注 ♥︎ 預計12月底台",
       FAVICON: "https://raw.githubusercontent.com/jiwusales/imgh/main/images_1350/icon_9a717cff.png",
@@ -90,7 +91,7 @@ window.jiwuErrorText=function(error,kind){
     };
     // 商品資料先下載，不等待選單、QR 圖與其他頁面圖片。
     function requestCatalogData(cache = "default") {
-      return (cache==="default"?jiwuReadCatalog:fetch)(`${CONFIG.DEPLOY_URL}?format=gviz&sheet=${encodeURIComponent(CONFIG.SHEET_NAME)}`, {cache})
+      return (cache==="default"?jiwuReadCatalog:fetch)(`${CONFIG.DEPLOY_URL}?format=gviz&sheet=${encodeURIComponent(CONFIG.SHEET_NAME)}&catalog=${CONFIG.CATALOG_KEY}`, {cache})
         .then(response => { if (!response.ok) throw new Error('商品目錄讀取失敗'); return response.text(); });
     }
     const catalogDataRequest = requestCatalogData();
@@ -415,6 +416,7 @@ function refreshVisibleCatalog() {
 // 載入試算表資料（安全轉換字串型態）
 function renderCatalogData(t) {
   const data = JSON.parse(t.substr(47).slice(0,-2));
+  if (data.scope?.catalog !== CONFIG.CATALOG_KEY) throw new Error("商品目錄來源不符");
 
   // 依標題名稱找出每個欄位在試算表中的實際位置
   const HEADER_NAMES = { ip: "IP", role: "角色", type: "種類", name: "名稱", originalPrice: "原價", price: "售價", colStock: "庫存", colShop: "店面", colNonStock: "非現", stockOutWhenEmpty: "缺貨設定", listing: "目錄狀態", status: "狀態", sn: "貨號", img: "圖片", url: "商品網址", size: "尺寸",format:"格式", note: "首圖" };

@@ -20,7 +20,7 @@
 <script id="jiwu-failover-config">window.JIWU_FAILOVER_CONFIG={"primaryOrigin":"https://jiwu-mac-relay.jiwusales.workers.dev","backupOrigin":"https://jiwu-api.eu1.netbird.services","preferredRoute":"primary"};</script>
 <script id="jiwu-failover-transport" src="jiwu-transport.js?v=20261213-catalog-recovery-1"></script>
 <!-- JIWU_FAILOVER:END -->
-<script src="catalog-reader.js?v=20261213-catalog-recovery-1"></script>
+<script src="catalog-reader.js?v=20261215-scoped-catalog"></script>
 
 <script id="jiwu-friendly-errors">
 // Display wording only: original errors remain available to retry/offline logic.
@@ -86,7 +86,7 @@ window.jiwuErrorText=function(error,kind){
       }
     };
     // 商品資料先下載，不等待選單、QR 圖與其他頁面圖片。
-    const catalogDataRequest = jiwuReadCatalog(`${CONFIG.DEPLOY_URL}?format=gviz&sheet=${encodeURIComponent(CONFIG.SHEET_NAME)}`)
+    const catalogDataRequest = jiwuReadCatalog(`${CONFIG.DEPLOY_URL}?format=gviz&sheet=${encodeURIComponent(CONFIG.SHEET_NAME)}&catalog=CParkBM`)
       .then(response => { if (!response.ok) throw new Error('資料暫時逃跑ㄌ，小法師捕捉中請稍等(๑⁼̴̀д⁼̴́๑)'); return response.text(); });
     // 初始化前若網路失敗，保留原始錯誤交由 loadData 顯示。
     catalogDataRequest.catch(() => {});
