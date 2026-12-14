@@ -1300,10 +1300,55 @@ function jiwuTalkingCardPhotos(item,rows=jiwuApparelRows(item)){
  const ordered=saved.filter((url,index)=>colors.has(url)||(index===0&&!url.endsWith('/image_885310d2.png')));
  return [...new Set([...ordered,...colors])];
 }
-function jiwuVariantSalePrice(item,row){
- const value=String(row.price??'').trim();
- if(value||jiwuIsTalkingApparel(item)&&item.apparelOptions.variants.some(v=>String(v.price??'').trim()))return value;
+// 同一張商品卡依規格的原價和幣別分價。切換封面不改變主售價對應的規格。
+function jiwuCostKey(row){
+ const raw=String(row?.original||row?.originalPrice||'').normalize('NFKC').replace(/[,¥￥円$＄\s]/g,'').toUpperCase();
+ const match=raw.match(/^(USD|R|CNY|JPY)?(\d+(?:\.\d+)?)(R|JPY)?$/);
+ if(!match||Number(match[2])<=0)return '';
+ const currency=String(match[1]||match[3]||row.currency||'JPY').trim().toUpperCase();
+ return (currency==='R'||currency==='RMB'?'CNY':currency)+'|'+Number(match[2]);
+}
+function jiwuHasDifferentOriginals(item){
+ const rows=item?.apparelOptions?.variants;
+ if(!Array.isArray(rows)||rows.length<2)return false;
+ const first=jiwuCostKey(rows[0]);
+ return rows.some(row=>jiwuCostKey(row)!==first);
+}
+function jiwuSizePriceBase(item){
+ const options=item?.apparelOptions,rows=options?.variants;
+ if(!rows?.length||!rows.some(row=>row.size!==rows[0].size))return null;
+ // 同原價的托特包仍可分尺寸。一般衣服沿用既有的 XXL 價別。
+ if(!/托特包|トートバッグ/.test((item.name||'')+' '+(item.japaneseName||''))){
+  const costs=new Map();
+  const split=rows.some(row=>{
+   if(/^(XXL|2XL)$/.test(row.size))return false;
+   const key=jiwuCostKey(row);
+   if(!key)return false;
+   const previous=costs.get(row.color);
+   costs.set(row.color,key);
+   return previous!=null&&previous!==key;
+  });
+  if(!split)return null;
+ }
+ const key=jiwuCostKey(item);
+ const matching=rows.filter(row=>key&&jiwuCostKey(row)===key);
+ const first=options.sizes?.find(size=>matching.some(row=>row.size===size));
+ return matching.find(row=>row.size===first)||matching[0]||(jiwuHasDifferentOriginals(item)?null:rows[0]);
+}
+function jiwuSeparatePrices(item){
+ return jiwuHasDifferentOriginals(item)||!!jiwuSizePriceBase(item);
+}
+function jiwuSelectedSalePrice(item,row){
+ const price=String(row.price??'').trim();
+ if(price||item.apparelOptions?.variants?.some(v=>String(v.price??'').trim()))return price;
+ const base=jiwuSizePriceBase(item);
+ if(base&&(base.size!==row.size||jiwuCostKey(base)!==jiwuCostKey(row)))return '';
+ if(!base&&jiwuHasDifferentOriginals(item)&&(!jiwuCostKey(row)||jiwuCostKey(row)!==jiwuCostKey(item)))return '';
  return String(item.price??'').trim();
+}
+function jiwuVariantSalePrice(item,row){
+ if(jiwuIsTalkingApparel(item)||jiwuSeparatePrices(item))return jiwuSelectedSalePrice(item,row);
+ return String(row.price??'').trim()||String(item.price??'').trim();
 }
 function jiwuApparelSelection(item,row){
  item=row.sourceCard||item;
@@ -1389,7 +1434,8 @@ function jiwuOpenApparelPicker(event,item,sourceCards=[item]){
   const matches=exact(selectedSize,selectedColor),row=matches.length===1?matches[0]:null;
   chosen=row?jiwuApparelSelection(item,row):null;
   const validIdentity=row&&row.variantId&&row.code;
-  add.disabled=!chosen||!validIdentity||!canAddItem(chosen);
+  const missingPrice=chosen&&!chosen.price&&jiwuSeparatePrices(row.sourceCard);
+  add.disabled=!chosen||!validIdentity||missingPrice||!canAddItem(chosen);
   find('[data-apparel-message]').textContent=!row?'請選擇這個尺寸可用的顏色':!validIdentity?'這個規格暫時無法確認':chosen.paused?'暫停收單':'';
   if(!row){
    find('[data-apparel-price]').textContent='';find('[data-apparel-measurement]').textContent='';
@@ -1399,7 +1445,7 @@ function jiwuOpenApparelPicker(event,item,sourceCards=[item]){
   const stock=find('[data-apparel-stock]'),show=chosenInfo.tagKey&&CONFIG.VISIBLE_STOCK_TAGS.includes(chosenInfo.tagKey);
   stock.style.display=show?'flex':'none';stock.textContent=chosenInfo.tagText||'';stock.style.background=chosenInfo.tagBg;stock.style.color=chosenInfo.tagColor;
   add.textContent=chosen.paused?'暫停收單':chosenInfo.tagKey==='SOLD OUT'?'補貨登記':'加入購物車';
-  find('[data-apparel-price]').textContent=getDisplayPrice(chosen.price);
+  find('[data-apparel-price]').textContent=missingPrice?'此規格尚未定價':getDisplayPrice(chosen.price);
   find('[data-apparel-measurement]').textContent=chosen.actualSize.replace(/(\d)\s*cm\b/gi,'$1').replace(/(\d)(?=[寬肩袖])/g,'$1 ');
   if(card&&jiwuIsTalkingApparel(row.sourceCard)){
    card.dataset.apparelSizeChoice=selectedSize;
