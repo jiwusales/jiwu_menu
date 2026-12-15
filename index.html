@@ -211,15 +211,20 @@ homeCatalogRequest.catch(()=>{});
       if(!group.panels&&Array.isArray(config.panels)&&config.panels.length)group.panels=config.panels;
     });
     return Array.from(groups.values()).filter(group=>group.name).flatMap(group=>{
-      if(group.panels){
-        return group.panels.map((panel,index)=>({
-          name:Object.prototype.hasOwnProperty.call(panel||{},'adTitle')?(String(panel.adTitle||'').trim()||group.name):(String(group.ads?.[index]?.name||'').trim()||group.adName||group.name),
-          image:String(panel?.image||'').trim(),group:group.name,shelf:group.shelf
-        }));
-      }
       const image=group.images[0]||'';
       const ads=group.ads||(group.images.length?group.images.map(image=>({image})):[{image:''}]);
-      return ads.map(ad=>({name:group.adName||String(ad?.name||group.name).trim()||group.name,image:String(ad?.image||image).trim(),group:group.name,shelf:group.shelf}));
+      const banners=group.panels?group.panels.map((panel,index)=>({
+        name:Object.prototype.hasOwnProperty.call(panel||{},'adTitle')?(String(panel.adTitle||'').trim()||group.name):(String(group.ads?.[index]?.name||'').trim()||group.adName||group.name),
+        image:String(panel?.image||'').trim(),group:group.name,shelf:group.shelf
+      })):ads.map(ad=>({name:group.adName||String(ad?.name||group.name).trim()||group.name,image:String(ad?.image||image).trim(),group:group.name,shelf:group.shelf}));
+      // The homepage links to the whole group; panels sharing a cover need only one tile.
+      const seen=new Set();
+      return banners.filter(banner=>{
+        const key=fastImg(banner.image||fallback);
+        if(seen.has(key))return false;
+        seen.add(key);
+        return true;
+      });
     });
   }
 
