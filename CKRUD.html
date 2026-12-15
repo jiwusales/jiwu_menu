@@ -604,31 +604,70 @@ function jiwuCatalogFreeTextSize(item,variant,spec=jiwuSplitProductSpec(item?.si
   if(variant.color&&parsed&&(physical(parsed)||jiwuCatalogDiameterSize(parsed)))return '';
   return raw;
 }
+function jiwuCardPhysicalDisplay(value){
+  const original=String(value??'').trim();
+  // Do not reinterpret capacities, ranges, or notes as separate dimensions.
+  const axis='(?:持ち手|提把|手把|背帶|横幅|縦幅|寬幅|底寬|底深|底幅|奥行き|奥行|高さ|長さ|厚さ|厚み|身幅|身巾|着丈|肩幅|袖丈|長|寬|宽|高|深|厚|底|肩|袖|H|W|D|L)';
+  const token=new RegExp('('+axis+')\\s*[:：]?\\s*(?:約\\s*)?(\\d+(?:\\.\\d+)?)\\s*(mm|cm|公分|毫米)?\\s*(?:\\(含提把\\))?', 'gi');
+  const compactPart=part=>{
+    const text=part.normalize('NFKC').trim();
+    const matches=[...text.matchAll(token)];
+    if(matches.length>1){
+      let last=0,valid=true;
+      for(const m of matches){
+        if(!/^[\s×x*、,]*$/i.test(text.slice(last,m.index))){valid=false;break;}
+        last=m.index+m[0].length;
+      }
+      if(valid&&/^[\s×x*、,]*$/i.test(text.slice(last))){
+        const groups=[];let group=[],seen=new Set();
+        for(const m of matches){
+          const k=m[1].toUpperCase();
+          if(seen.has(k)){groups.push(group);group=[];seen=new Set();}
+          seen.add(k);group.push(m);
+        }
+        if(group.length)groups.push(group);
+        if(groups.every(g=>g.length>1))return groups.map(g=>{
+          const unit=v=>String(v??'').toLowerCase().replace(/公分/g,'cm').replace(/毫米/g,'mm');
+          const distinct=[...new Set(g.map(m=>unit(m[3])).filter(Boolean))];
+          if(distinct.length<=1)return g.map(m=>m[2]).join('x')+(distinct[0]||'');
+          const fallback=distinct.at(-1);
+          return g.map(m=>String(Number((Number(m[2])*((unit(m[3])||fallback)==='cm'?10:1)).toFixed(4)))).join('x')+'mm';
+        }).join(' / ');
+      }
+    }
+    // Already numeric sizes still use a literal x, including diameter labels.
+    return part.trim().replace(/(\d(?:\s*(?:mm|cm|公分|毫米))?)\s*[×xX*＊]\s*(?=\d)/gi,'$1x');
+  };
+  return original.split(/\s*[／/；;]\s*|\r?\n/).map(compactPart).join(' / ');
+}
+
 function jiwuCatalogSpecHtml(items){
   const rows=Array.isArray(items)?items:[items];
-  const formats=[...new Set(rows.filter(jiwuIsApparel).flatMap(item=>{
-    const variant=parseItemVariant(item);
-    if(variant.sizes?.length)return variant.sizes;
-    const diameter=jiwuCatalogApparelDiameter(item?.size);
-    return diameter.formats.length?diameter.formats:jiwuFormatOptions(jiwuSplitProductSpec(item?.size,item?.format).format);
-  }))];
-  const sizes=[...new Set(rows.map(item=>{
-    const spec=jiwuSplitProductSpec(item?.size,item?.format);
-    const variant=parseItemVariant(item),text=jiwuCatalogFreeTextSize(item,variant,spec);
-    if(text)return text;
-    if(jiwuIsApparel(item))return jiwuCatalogApparelDiameter(item?.size).size;
-    if(!spec.size)return '';
-    const raw=String(item?.size??'').trim(),parsed=String(variant.realSize||'').trim();
-    return parsed&&parsed!==raw?parsed:String(spec.size).trim();
-  }).filter(Boolean))];
-  const parts=[];
-  if(formats.length)parts.push('<span class="product-format">'+jiwuSpecEscape(formats.join(' '))+'</span>');
+  const specs=rows.map(item=>({item,spec:jiwuSplitProductSpec(item?.size,item?.format)}));
+  const placeholder=value=>/^(?:-|—|–|―|－)+$|^(?:F|FREE|フリー|均碼)$/i.test(value);
+  const purchaseOption=value=>/^(?:單抽|单抽|抱盒|BOX)/i.test(value);
+  const formats=[...new Set(specs.flatMap(({spec})=>jiwuFormatOptions(spec.format)).map(value=>value.normalize('NFKC').replace(/^2XL$/i,'XXL')).filter(value=>!placeholder(value)&&!purchaseOption(value)))];
+  if(formats.length)return '<div class="size"><span class="product-format">'+jiwuSpecEscape(formats.join(' '))+'</span></div>';
+
+  // Colour alone is not a size option; show the saved physical measurements.
+  const sizes=[...new Set(specs.map(({item,spec})=>{
+    const raw=String(spec.size||'').trim();
+    if(!raw||placeholder(raw))return '';
+    if(typeof jiwuCatalogDiameterSize==='function'){
+      const diameter=jiwuCatalogDiameterSize(raw);if(diameter)return diameter;
+    }
+    if(typeof jiwuCatalogApparelDiameter==='function'){
+      const diameter=jiwuCatalogApparelDiameter(raw).size;if(diameter)return diameter;
+    }
+    if(jiwuPhysicalSizeGroups(raw).length)return raw;
+    const parsed=parseItemVariant(item);
+    const physical=String(parsed.realSize||'').trim();
+    if(parsed.colorCode)return physical&&!placeholder(physical)&&physical!==raw?physical:'';
+    return physical&&!placeholder(physical)?physical:raw;
+  }).filter(Boolean).map(jiwuCardPhysicalDisplay))];
   const sizeText=sizes.join(' / ');
-  if(sizeText){
-    const spacing=/[\n\r\t]| {2}/.test(sizeText)?' style="white-space:pre-wrap;overflow-wrap:anywhere"':'';
-    parts.push('<span class="product-physical-size"'+spacing+'>'+jiwuSpecEscape(sizeText)+'</span>');
-  }
-  return '<div class="size">'+parts.join(' · ')+'</div>';
+  if(!sizeText)return '';
+  return '<div class="size"><span class="product-physical-size" style="white-space:pre-wrap;overflow-wrap:anywhere">'+jiwuSpecEscape(sizeText)+'</span></div>';
 }
 
 function jiwuCartFormatSuffix(item){
