@@ -89,6 +89,20 @@
    return {at,json};
   }catch{return null;}
  }
+ function previewWireRequest(url,signal){
+  const wire=new URL(url.href);
+  // Request ordinary HTTP gzip for large previews, then fall back to the
+  // canonical snapshot-capable path. Do not change what is shown or cached.
+  wire.searchParams.set('wire','preview-gzip-v1');
+  const controller=new AbortController();
+  const cancel=()=>controller.abort(signal.reason);
+  if(signal?.aborted)cancel();
+  else signal?.addEventListener('abort',cancel,{once:true});
+  const timer=setTimeout(()=>controller.abort(Error('Rich preview timed out')),5500);
+  return {url:wire.href,signal:controller.signal,finish(){
+   clearTimeout(timer);signal?.removeEventListener('abort',cancel);
+  }};
+ }
  async function saveCache(key,json,at){
   try{
    const cache=await caches.open('jiwu-menu-v1'),previous=await cache.match(key);
@@ -127,10 +141,13 @@
    const started=Date.now();
    for(let attempt=0;attempt<2;attempt++){
     if(signal?.aborted)throw signal.reason;
+    const accelerated=!attempt&&updates?.previewFastRead===true&&gviz&&sheet==='尚未上架'&&
+     (selector==='first'||selector==='group')&&typeof AbortController==='function';
+    const wire=accelerated?previewWireRequest(url,signal):null;
     try{
-     const result=await fetch(input,init);
+     const result=await fetch(wire?.url||input,wire?{...init,signal:wire.signal}:init);
      if(!result.ok){
-      if(result.status!==429&&result.status<500)return {rejected:result};
+      if(!wire&&result.status!==429&&result.status<500)return {rejected:result};
       throw Error('Catalog HTTP '+result.status);
      }
      const text=await result.text();
@@ -145,8 +162,8 @@
     }catch(error){
      if(attempt||signal?.aborted||Date.now()-started>30000)throw error;
      waiting('連線中斷，正在重新讀取商品…');
-     await wait(700);
-    }
+     if(!wire)await wait(700);
+    }finally{wire?.finish();}
    }
   })().catch(error=>({error})).finally(()=>clearTimeout(slow));
   const cached=Promise.race([readCache(key,sheet,scope),wait(1200).then(()=>null)]);
@@ -202,7 +219,7 @@
   await waitForPicker();
   try{render(JSON.parse(fresh),true);}catch(error){console.error(error);}
  };
- window.jiwuCreateLaunchReader=function({endpoint,sheet,resolveShort,fallbackToFirst=false}){
+ window.jiwuCreateLaunchReader=function({endpoint,sheet,resolveShort,fallbackToFirst=false,previewFastRead=false}){
   let current;
   function navigate(page,group){
    page.searchParams.delete('short');
@@ -214,7 +231,7 @@
    url.searchParams.set('sheet',sheet);
    url.searchParams.set('format','gviz');
    url.searchParams.set(group?'group':'first',group||'1');
-   const updates={isCurrent:()=>current===request&&!request.expired};
+   const updates={previewFastRead,isCurrent:()=>current===request&&!request.expired};
    const response=await window.jiwuReadCatalog(url.href,request.signal?{signal:request.signal}:{},updates);
    if(!response.ok)throw Error('商品資料暫時無法讀取');
    const text=await response.text();

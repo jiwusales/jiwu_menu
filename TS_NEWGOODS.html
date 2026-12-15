@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
+<link rel="preconnect" href="https://jiwu-mac-relay.jiwusales.workers.dev" crossorigin>
 <script src="jiwu-image-gateway.js?v=20261212-public-3" data-refresh></script>
 <script id="jiwu-maintenance-schedule">
 (() => {
@@ -20,7 +21,7 @@
 <script id="jiwu-failover-config">window.JIWU_FAILOVER_CONFIG={"primaryOrigin":"https://jiwu-mac-relay.jiwusales.workers.dev","backupOrigin":"https://jiwu-api.eu1.netbird.services","preferredRoute":"primary"};</script>
 <script id="jiwu-failover-transport" src="jiwu-transport.js?v=20261215-scoped-preview-budget"></script>
 <!-- JIWU_FAILOVER:END -->
-<script src="catalog-reader.js?v=20261215-scoped-catalog"></script>
+<script src="catalog-reader.js?v=20261215-preview-wire-gzip"></script>
 
 <script id="jiwu-friendly-errors">
 // Display wording only: original errors remain available to retry/offline logic.
@@ -64,7 +65,7 @@ const CONFIG={
   DEPLOY_URL:"https://jiwu-mac-relay.jiwusales.workers.dev/functions/v1/jiwu-public",
   VISIBLE_STOCK_TAGS:["現貨","預購","SOLD OUT","暫停收單"]
 };
-const loadLaunchCatalog=jiwuCreateLaunchReader({endpoint:CONFIG.DEPLOY_URL,sheet:CONFIG.SHEET_NAME,fallbackToFirst:true});
+const loadLaunchCatalog=jiwuCreateLaunchReader({endpoint:CONFIG.DEPLOY_URL,sheet:CONFIG.SHEET_NAME,fallbackToFirst:true,previewFastRead:true});
 </script>
 
 <script src="jiwu-data.js?v=20261101-order-content"></script>
