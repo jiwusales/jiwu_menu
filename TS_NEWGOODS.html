@@ -2157,15 +2157,18 @@ function renderItems(){
 
   const sections=jiwuCanvasSections(groupItems,groupSettings[selectedGroup]?.panels);
 
-  let sectionIndex=0;
+  const renderedBanners=new Set();
   sections.forEach((section)=>{
     const block=document.createElement('section');
     block.className='series-section';
-    if(section.banner){
+    // Keep each canvas's products and colors, but render a shared cover only once per group.
+    const bannerSrc=section.banner?fastImg(section.banner):'';
+    if(bannerSrc&&!renderedBanners.has(bannerSrc)){
+      renderedBanners.add(bannerSrc);
       const banner=document.createElement('div');
       banner.className='series-banner';
       const img=document.createElement('img');
-      setCatalogImage(img,fastImg(section.banner),sectionIndex===0);
+      setCatalogImage(img,bannerSrc,renderedBanners.size===1);
       img.alt='系列首圖';
       img.decoding='async';
       banner.appendChild(img);
@@ -2184,7 +2187,6 @@ function renderItems(){
     grouped.forEach(variants=>grid.appendChild(createCard(variants,section.color)));
     block.appendChild(grid);
     container.appendChild(block);
-    sectionIndex++;
   });
 
 }
