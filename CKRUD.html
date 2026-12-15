@@ -645,14 +645,26 @@ function jiwuCatalogSpecHtml(items){
   const rows=Array.isArray(items)?items:[items];
   const specs=rows.map(item=>({item,spec:jiwuSplitProductSpec(item?.size,item?.format)}));
   const placeholder=value=>/^(?:-|—|–|―|－)+$|^(?:F|FREE|フリー|均碼)$/i.test(value);
-  const purchaseOption=value=>/^(?:單抽|单抽|抱盒|BOX)/i.test(value);
-  const formats=[...new Set(specs.flatMap(({spec})=>jiwuFormatOptions(spec.format)).map(value=>value.normalize('NFKC').replace(/^2XL$/i,'XXL')).filter(value=>!placeholder(value)&&!purchaseOption(value)))];
+  const formats=[...new Set(specs.flatMap(({item,spec})=>{
+    const options=jiwuFormatOptions(spec.format).map(value=>value.normalize('NFKC').toUpperCase()).filter(value=>!placeholder(value));
+    if(!options.length)return [];
+    // Do not show characters, colours, or raffle options as clothing sizes.
+    const numericClothing=/服飾|服裝|衣著|童裝|衣服/.test(String(item?.kind||item?.type||''));
+    const isSize=value=>/^(?:[1-9]?X{1,4}[SL]|S|M|L|SML|SMALL|MEDIUM|LARGE)$/.test(value)||
+      numericClothing&&/^\d{2,3}$/.test(value)&&Number(value)>=70&&Number(value)<=180&&Number(value)%5===0;
+    if(!options.every(isSize))return [];
+    if(options.length===1&&/環保袋|购物袋|購物袋|エコバッグ/i.test(String(item?.name||''))){
+      const available=new Set((item?.apparelOptions?.variants||[]).map(variant=>String(variant.size||'').normalize('NFKC').trim().toUpperCase()).filter(value=>!placeholder(value)&&isSize(value)));
+      if(available.size<2)return [];
+    }
+    return options.flatMap(value=>value==='SML'?['S','M','L']:[value==='2XL'?'XXL':value]);
+  }))];
   if(formats.length)return '<div class="size"><span class="product-format">'+jiwuSpecEscape(formats.join(' '))+'</span></div>';
 
   // Colour alone is not a size option; show the saved physical measurements.
   const sizes=[...new Set(specs.map(({item,spec})=>{
     const raw=String(spec.size||'').trim();
-    if(!raw||placeholder(raw))return '';
+    if(!raw||placeholder(raw)||!/\d/.test(raw)||/待補|未標|未提供/.test(raw))return '';
     if(typeof jiwuCatalogDiameterSize==='function'){
       const diameter=jiwuCatalogDiameterSize(raw);if(diameter)return diameter;
     }
