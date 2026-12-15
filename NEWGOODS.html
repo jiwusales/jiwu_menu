@@ -1176,11 +1176,58 @@ function jiwuColorGalleryRows(items){
  }
  return new Set([...rows.values()].map(row=>row.images[0])).size>1?[...rows.values()]:null;
 }
+// Label order only. Do not reorder image slots, SKU rows or the selected cover.
+function jiwuSwatchColorKey(value){
+ const key=String(value??'').normalize('NFKC').trim().toLowerCase();
+ const aliases={white:'白',白色:'白',ホワイト:'白','fff':'白','ffffff':'白','#fff':'白','#ffffff':'白',
+  アイビーグリーン:'常春藤綠',常春藤绿:'常春藤綠',ネイビー:'藏青',navy:'藏青',バーガンディ:'酒紅',
+  ダークブラウン:'深棕',ナチュラル:'米白',natural:'米白',ミックスグレー:'混灰',ブラック:'黑',
+  black:'黑',黒:'黑',黒色:'黑',黑色:'黑',アシッドブルー:'酸洗藍'};
+ return Object.hasOwn(aliases,key)?aliases[key]:key;
+}
+function jiwuSwatchModelKey(item){
+ try{
+  const url=new URL(item?.url),path=url.pathname.replace(/\/$/,'');
+  if(!/^https?:$/.test(url.protocol))return '';
+  if(url.origin==='https://odm-shop.talking.design'){
+   const model=path.match(/-(\d{6}|tr-\d{4}|gs\d+r-\d+)(?:-(?:\d{1,2}|[sml]|[a-z]+\d+))*$/i)?.[1];
+   if(model)return 'talking:'+model.toLowerCase();
+  }
+  return path&&path!=='/'&&(!/^\/(?:collections|category|search)\/?$/i.test(path))?url.origin+path:'';
+ }catch{return '';}
+}
+function jiwuSwatchKeyList(colors){
+ return [...new Set((colors||[]).map(jiwuSwatchColorKey).filter(Boolean))];
+}
+function jiwuSwatchRawColors(item){
+ const options=item?.apparelOptions;
+ if(!options?.variants?.length)return [];
+ return [...new Set([...(Array.isArray(options.colors)?options.colors:[]),...options.variants.map(v=>v.color)].filter(Boolean))];
+}
+function jiwuOrderSwatchLabels(rows,item,peers,keyFor){
+ const model=jiwuSwatchModelKey(item),sequences=[];
+ for(const peer of model?peers||[]:[]){
+  if(jiwuSwatchModelKey(peer)!==model)continue;
+  const colors=jiwuSwatchKeyList(jiwuSwatchRawColors(peer));
+  if(colors.length)sequences.push(colors);
+ }
+ // Use the most complete palette in saved product order, so missing colours
+ // never reorder the shared ones or introduce unavailable options.
+ sequences.sort((a,b)=>b.length-a.length);
+ const order=jiwuSwatchKeyList(['白',...sequences.flat()]);
+ const ranks=new Map(order.map((key,index)=>[key,index]));
+ const rank=row=>ranks.get(jiwuSwatchColorKey(keyFor(row)))??ranks.size;
+ return rows.slice().sort((a,b)=>rank(a)-rank(b));
+}
+function jiwuStoreSwatchPeers(item){
+ const group=item?.groupName||item?.group;
+ return group?allItems.filter(peer=>(peer.groupName||peer.group)===group&&peer.catalogSheet===item.catalogSheet):[];
+}
 function getColorDotsHtml(items,colorRows=null){
   const seen=new Set();
   const dots=[];
 
-  if(!colorRows)items.forEach(item=>{
+  if(!colorRows)jiwuOrderSwatchLabels(items,items[0],[],item=>{const v=parseItemVariant(item);return v.color||v.colorCode;}).forEach(item=>{
     const v=parseItemVariant(item);
     if(!v.colorCode)return;
 
@@ -1202,7 +1249,7 @@ function getColorDotsHtml(items,colorRows=null){
   });
 
   const apparelRows=colorRows||items.flatMap(jiwuApparelRows),apparelColors=new Set(apparelRows.map(row=>row.color).filter(Boolean));
-  for(const row of apparelColors.size>1||items.some(jiwuIsTalkingApparel)?apparelRows:[]){
+  for(const row of apparelColors.size>1||items.some(jiwuIsTalkingApparel)?jiwuOrderSwatchLabels(apparelRows,items[0],jiwuStoreSwatchPeers(items[0]),row=>row.color):[]){
    if(!row.colorHex)continue;
    const key=colorRows?row.color:row.colorHex.toLowerCase();if(!key||seen.has(key))continue;seen.add(key);
    if(colorRows||items.some(jiwuIsTalkingApparel)||row.images?.length){
@@ -1421,7 +1468,7 @@ function jiwuOpenApparelPicker(event,item,sourceCards=[item]){
  if(!rows.length)return false;
  const options=item.apparelOptions,unique=values=>[...new Set(values.filter(Boolean))];
  const sizes=unique([...(options.sizes||[]).map(value=>String(value).normalize('NFKC').trim().toUpperCase()),...rows.map(row=>row.size)]);
- const colors=unique([...(options.colors||[]).map(jiwuApparelColor),...rows.map(row=>row.color)]);
+ const colors=jiwuOrderSwatchLabels(unique([...(options.colors||[]).map(jiwuApparelColor),...rows.map(row=>row.color)]),item,jiwuStoreSwatchPeers(item),color=>color);
  const prints=unique(rows.map(row=>row.print)),paired=prints.length===2;
  const title=jiwuCardBaseName(item);
  const card=event?.currentTarget?.closest?.('.card');
@@ -1576,9 +1623,9 @@ function openVariantPicker(e,variants,viewedItem){
   const stockEl=ov.querySelector('#variant-stock');
   const addBtn=ov.querySelector('#variant-add');
 
-  const colors=[...new Set(
+  const colors=jiwuOrderSwatchLabels([...new Set(
     available.map(x=>parseItemVariant(x).color).filter(Boolean)
-  )];
+  )],available[0],[],color=>color);
 
   const allSizes=[...new Set(
     available.reduce((sizes,x)=>sizes.concat(parseItemVariant(x).sizes||[]),[]).filter(Boolean)
