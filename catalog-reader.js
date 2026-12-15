@@ -8,6 +8,7 @@
  const scopeKeys=['group','catalog','first','view'];
  const prefix='/*O_o*/\ngoogle.visualization.Query.setResponse(';
  const maxAge=10*60*1000;
+ const waitCopy='酷東西準備出現！稍等一下(੭ ᐕ)੭*⁾⁾';
  const variantPhotoStorage='jiwu-launch-variant-photos-v1';
  let variantPhotos;
  const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
@@ -132,11 +133,11 @@
   if(selector)cacheURL.searchParams.set(selector,selection);
   const key=cacheURL.href;
   const signal=init.signal;
-  const waiting=text=>{
+  const waiting=()=>{
    if(signal?.aborted||(updates?.isCurrent&&!updates.isCurrent()))return;
-   const el=document.querySelector('[data-jiwu-wait]');if(el)el.textContent=text;
+   const el=document.querySelector('[data-jiwu-wait]');if(el)el.textContent=waitCopy;
   };
-  const slow=setTimeout(()=>waiting('正在讀取商品，連線較慢，請稍候…'),3000);
+  waiting();
   const live=(async()=>{
    const started=Date.now();
    for(let attempt=0;attempt<2;attempt++){
@@ -161,11 +162,11 @@
      return {json,offline,at};
     }catch(error){
      if(attempt||signal?.aborted||Date.now()-started>30000)throw error;
-     waiting('連線中斷，正在重新讀取商品…');
+     waiting();
      if(!wire)await wait(700);
     }finally{wire?.finish();}
    }
-  })().catch(error=>({error})).finally(()=>clearTimeout(slow));
+  })().catch(error=>({error}));
   const cached=Promise.race([readCache(key,sheet,scope),wait(1200).then(()=>null)]);
   const fallback=scope&&updates?cached.then(entry=>entry&&{cached:entry}):wait(1800).then(()=>null);
   const first=await Promise.race([live,fallback]);
@@ -260,7 +261,7 @@
   let initial=start();
   return async function load(render,showError){
    const box=document.getElementById('items-wrapper');
-   if(box)box.innerHTML='<p role="status" data-jiwu-wait style="text-align:center;padding:24px 12px">商品載入中…</p>';
+   if(box)box.innerHTML='<p role="status" data-jiwu-wait style="text-align:center;padding:24px 12px">'+waitCopy+'</p>';
    const request=initial&&(initial.originalHref===location.href||initial.resolvedHref===location.href)?initial:start();
    initial=null;
    let timer;

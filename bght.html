@@ -63,7 +63,7 @@ window.jiwuErrorText=function(error,kind){
 <main class="shell" id="app">
   <header class="siteHeader"><div class="siteTitle"><img src="https://raw.githubusercontent.com/jiwusales/imgh/main/images_1350/icon_9a717cff.png" alt="">JIWU團務進度表</div></header>
   <nav class="filters" id="filters" aria-label="IP 分類"></nav>
-  <div class="syncInfo" role="status"><span id="syncText">首次同步資料中…</span><button type="button" id="syncRetry" onclick="load()" hidden>重試</button></div>
+  <div class="syncInfo" role="status"><span id="syncText">酷東西準備出現！稍等一下(੭ ᐕ)੭*⁾⁾</span><button type="button" id="syncRetry" onclick="load()" hidden>重試</button></div>
   <section class="grid" id="activeGrid" aria-label="團務資料"><div class="skeleton" aria-hidden="true"></div><div class="skeleton" aria-hidden="true"></div><div class="skeleton" aria-hidden="true"></div><div class="skeleton" aria-hidden="true"></div><div class="skeleton" aria-hidden="true"></div><div class="skeleton" aria-hidden="true"></div></section><section id="completeSection" hidden><h2 class="complete">開團考古區</h2><div class="grid" id="completeGrid"></div></section>
 </main>
 <script>
@@ -76,6 +76,7 @@ function safeURL(value){try{const url=new URL(value);return /^https?:$/.test(url
 function thumbnail(value){return window.jiwuProtectedImage(value)||'https://images.weserv.nl/?url='+encodeURIComponent(value)+'&w=640&q=75&output=webp'}
 const CACHE_KEY='jiwu_public_group_work_v2:'+API_URL;
 let loading=false,hasData=false,lastSuccess=0;
+const WAIT_COPY='酷東西準備出現！稍等一下(੭ ᐕ)੭*⁾⁾';
 function validData(value){return !!value&&Array.isArray(value.entries)&&Array.isArray(value.categories)&&value.entries.every(entry=>entry&&typeof entry==='object'&&typeof entry.name==='string');}
 function syncInfo(message,retry=false){document.getElementById('syncText').textContent=retry?jiwuErrorText(message,'data'):message;document.getElementById('syncRetry').hidden=!retry;}
 function restoreCache(){
@@ -87,12 +88,12 @@ async function request(action,params={}){
  catch(error){if(error.name==='AbortError')throw new Error('連線逾時，請稍後重試');throw error;}finally{clearTimeout(timer);}
 }
 async function load(){
- if(loading)return;loading=true;syncInfo(hasData?'顯示上次資料，背景更新中…':'首次同步資料中…');
+ if(loading)return;loading=true;syncInfo(hasData?'顯示上次資料，背景更新中…':WAIT_COPY);
  try{let next;
   try{next=await request('publicGroupWork');}
   catch(error){
    if(hasData||document.hidden)throw error;
-   syncInfo('連線較慢，正在重新讀取團務進度…');
+   syncInfo(WAIT_COPY);
    await new Promise(resolve=>setTimeout(resolve,800));
    next=await request('publicGroupWork');
   }
