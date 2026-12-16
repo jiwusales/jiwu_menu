@@ -228,6 +228,13 @@ body{font-family:Arial,sans-serif;background:#f9f9f9;margin:0;padding:0;color:va
 #variant-color-options[data-apparel-colors].single-line .variant-option,[data-apparel-colors].single-line .variant-option{flex:1 0 27px;min-width:27px}
 [data-apparel-colors].single-line .color-dot{width:clamp(17px,5vw,20px);height:auto;aspect-ratio:1}
 .photo-dots button.active{background:#555}
+ .card .photo-dots.photo-swatches{max-width:112px;gap:3px;flex-wrap:wrap}
+ .card .photo-dots.photo-swatches button{width:9px;height:9px;flex:0 0 auto}
+ .group-grid>.card>.product-gallery>.photo-dots.photo-swatches{padding-block:2px}
+ .card .photo-dots .photo-swatch.active{outline:1px solid #79716b;outline-offset:1px}
+ .card-overlay .card .photo-dots.photo-swatches{max-width:200px;gap:7px}
+ .card-overlay .card .photo-dots.photo-swatches button{width:15px;height:15px}
+ .variant-card .photo-dots .photo-swatch.active{outline:1px solid #79716b;outline-offset:1px}
 .photo-arrow:focus-visible,.photo-dots button:focus-visible{outline:2px solid #f5b080;outline-offset:2px}
 .delivery-options{display:flex;flex-wrap:wrap;gap:12px;margin:8px 0 12px;text-align:left;font-size:14px;color:#333}.delivery-options[hidden]{display:none}.delivery-options label{display:flex;align-items:center;gap:4px;cursor:pointer}.delivery-options input{margin:0;width:16px;height:16px}
 @media(width > 767px){
@@ -368,7 +375,50 @@ function setCatalogImage(img,url,immediate=false){
 function productPhotos(value){
   return String(value||'').trim().split(/[、\s]+/).filter(Boolean);
 }
-function mountProductGallery(img, photos, startIndex=0){
+function jiwuPhotoFabricSwatch(label,hex=''){
+ const name=String(label??'').normalize('NFKC').trim();
+ const mode=/千鳥|千鸟|houndstooth|ハウンドトゥース/i.test(name)?'houndstooth':
+  /點點|点点|波點|波点|圓點|圆点|水玉|ドット|polka\s*dot/i.test(name)?'dots':
+  /格紋|格纹|格子|千鳥?格|チェック|gingham|plaid/i.test(name)?'check':'';
+ if(!mode)return null;
+ const explicit=jiwuApparelHex(hex).split('+').filter(Boolean);
+ const grayscale=/黑灰|灰黑|黑底|黑色|炭黑|深黑/i.test(name);
+ const white=/黑白|白黑|白底|白色|純白/i.test(name)&&!/米白/.test(name);
+ const palette=grayscale?['#373539','#A9A5AB','#716D73']:white?['#F5F3EE','#2B2828','#9F9892']:
+  /粉/.test(name)?['#F7DEDA','#AB696D','#DBA1A1']:/藍|蓝/.test(name)?['#E0E7EC','#41566D','#8FA3B3']:
+  /綠|绿/.test(name)?['#DCE0D1','#59614C','#A6AF94']:/紅|红/.test(name)?['#F1D9D5','#924840','#C18678']:
+  /棕|咖|焦糖/.test(name)?['#E4D2C0','#795A46','#B79A83']:['#F2E8D6','#967C60','#C7B397'];
+ let [base,ink,cross]=palette;
+ if(explicit.length){
+  base=explicit[0];
+  if(explicit.length===2)ink=explicit[1];
+  else{
+   let v=base.slice(1);
+   if(v.length===3)v=[...v].map(c=>c+c).join('');
+   const rgb=[0,2,4].map(i=>parseInt(v.slice(i,i+2),16));
+   ink=(rgb[0]*.2126+rgb[1]*.7152+rgb[2]*.0722)>145?'#3B3535':'#F3EBDD';
+  }
+  cross=ink;
+ }
+ // A single repeat tile naturally scales into both a 12px colour dot and the 22px photo-edit chip.
+ const svg=mode==='houndstooth'?
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 12"><path fill="'+ink+'" d="M0 0H6V3L9 0H12L8 4V7L12 3V6L9 9V12H6V9L3 12H0L4 8V5L0 9V6L3 3H0Z"/></svg>':
+  mode==='dots'?'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><circle cx="2" cy="2" r="1.2" fill="'+ink+'"/><circle cx="6" cy="6" r="1.2" fill="'+ink+'"/></svg>':
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><path fill="'+ink+'" opacity=".53" d="M0 0H8V3H0ZM0 0H3V8H0Z"/><path fill="'+cross+'" d="M0 0H3V3H0Z"/><path fill="'+ink+'" opacity=".21" d="M6 0H7V8H6ZM0 6H8V7H0Z"/></svg>';
+ return {mode,base,background:'url("data:image/svg+xml,'+encodeURIComponent(svg)+'") 50% 50% / '+(mode==='houndstooth'?'9px':'8px')+' repeat '+base};
+}
+function jiwuGalleryPhotoColors(item,photos){
+  const values=item?.manualPhotoColors;
+  if(!Array.isArray(values)||!values.length)return [];
+  const colors=new Map(values.filter(row=>typeof row?.image==='string'&&row.image).map(row=>[row.image,row]));
+  return photos.map(photo=>{
+   const row=colors.get(photo);
+   if(!row)return null;
+   const name=String(row.name||'').trim(),hex=jiwuApparelHex(row.hex);
+   return hex||jiwuPhotoFabricSwatch(name,hex)?{name,hex}:null;
+  });
+ }
+ function mountProductGallery(img, photos, startIndex=0, swatches=[]){
   if(!img)return;
   photos=(Array.isArray(photos)?photos:productPhotos(photos)).map(fastImg);
   if(!photos.length)return;
@@ -380,6 +430,7 @@ function mountProductGallery(img, photos, startIndex=0){
   img.draggable=false;
   let index=Math.max(0,Math.min(startIndex,photos.length-1));
   const dots=document.createElement('div');dots.className='photo-dots';
+   if(swatches.some(Boolean)){dots.classList.add('photo-swatches');box.dataset.swatches=JSON.stringify(swatches);}
   function show(next){
     index=(next+photos.length)%photos.length;
     setCatalogImage(img,photos[index],img.dataset.immediate==='true'||box.isConnected);img.dataset.full=photos[index];
@@ -398,7 +449,16 @@ function mountProductGallery(img, photos, startIndex=0){
     }
     photos.forEach((_,i)=>{
       const dot=document.createElement('button');dot.type='button';
-      dot.setAttribute('aria-label',`第 ${i+1} 張照片`);
+      const row=swatches[i],name=row?.name;
+       dot.setAttribute('aria-label',name||`第 ${i+1} 張照片`);
+       if(row){
+         const fabric=jiwuPhotoFabricSwatch(name,row.hex),swatch=jiwuApparelSwatch(row.hex);
+         dot.classList.add('photo-swatch');
+         if(fabric)dot.dataset.fabricSwatch=fabric.mode;
+         dot.style.background=fabric?.background||swatch.background;
+         dot.style.border=fabric?'1px solid #d3c9c3':swatch.border;
+         if(name)dot.title=name;
+       }
       dot.onclick=e=>{e.stopPropagation();show(i)};dots.appendChild(dot);
     });box.appendChild(dots);
     let touch=null,suppressUntil=0;
@@ -419,11 +479,19 @@ function mountProductGallery(img, photos, startIndex=0){
       if(Date.now()<suppressUntil){e.preventDefault();e.stopPropagation();}
     },true);
   }
-  show(index);
-}
-function restoreProductGallery(card){
+  if(photos.length===1&&swatches[0]){
+     const row=swatches[0],fabric=jiwuPhotoFabricSwatch(row.name,row.hex),style=jiwuApparelSwatch(row.hex);
+     const swatch=document.createElement('button');swatch.type='button';swatch.className='photo-swatch';
+     swatch.setAttribute('aria-label',row.name||'顏色');if(row.name)swatch.title=row.name;
+     if(fabric)swatch.dataset.fabricSwatch=fabric.mode;
+     swatch.style.background=fabric?.background||style.background;swatch.style.border=fabric?'1px solid #d3c9c3':style.border;
+     swatch.onclick=e=>e.stopPropagation();dots.append(swatch);box.append(dots);
+   }
+   show(index);
+ }
+ function restoreProductGallery(card){
   const box=card.querySelector('.product-gallery');
-  if(box)mountProductGallery(box.querySelector('img'),JSON.parse(box.dataset.photos),Number(box.dataset.index));
+  if(box)mountProductGallery(box.querySelector('img'),JSON.parse(box.dataset.photos),Number(box.dataset.index),JSON.parse(box.dataset.swatches||'[]'));
 }
 
 function fastImg(url){
@@ -581,6 +649,7 @@ function renderLaunchCatalog(data,refresh,group){
           sizeStockOut:productConfig.sizeStockOut,
           apparelOptions:productConfig.apparelOptions,
           catalogCover:productConfig.catalogCover,
+          manualPhotoColors:productConfig.manualPhotoColors,
           preorderQuantity:getV(r,COL.preorderQuantity),
           stockOutWhenEmpty:productConfig.stockOutWhenEmpty===true,
           paused:/^(true|1|是)$/i.test(String(getV(r,COL.paused)||'').trim()),
@@ -1793,7 +1862,7 @@ function openVariantPicker(e,variants,viewedItem){
     const options=v.sizes||[];
     // 圖片張數與格式數量相同時，依後台排列順序對應。
     const imageIndex=options.length>1&&photos.length===options.length?Math.max(0,options.indexOf(selectedSize)):0;
-    mountProductGallery(imgEl,photos,imageIndex);
+    mountProductGallery(imgEl,photos,imageIndex,jiwuGalleryPhotoColors(selectedItem,photos));
     priceEl.textContent=getDisplayPrice(selectedItem.price);
     realSizeEl.textContent=String(selectedItem.actualSize||'').replace(/^[^:：]*[:：]\s*/, '');
 
@@ -2344,6 +2413,7 @@ function jiwuCatalogCover(item){
  if(!pref)return '';
  const photos=item.images||productPhotos(item.img);
  if(pref.family)return photos[0]||'';
+ if(item.manualPhotoColors?.some(row=>row.image===pref.photo)&&photos.includes(pref.photo))return pref.photo;
  if(jiwuUseSavedPhotoOrder(item))return photos[0]||'';
  const rows=jiwuApparelRows(item).filter(row=>row.color===jiwuApparelColor(pref.color));
  const match=rows.find(row=>row.size===pref.size)||rows[0];
@@ -2428,7 +2498,8 @@ function createCard(variants,sectionColor=""){
     jiwuTalkingCardGallery(card,display,photo||(colorRows?display.images?.[0]:''),colorRows);
   else{
     const photos=display.images||productPhotos(display.img);
-    mountProductGallery(card.querySelector('img'),photo&&!photos.includes(photo)?[photo,...photos]:photos,Math.max(0,photos.indexOf(photo)));
+    const ordered=photo&&!photos.includes(photo)?[photo,...photos]:photos;
+     mountProductGallery(card.querySelector('img'),ordered,Math.max(0,ordered.indexOf(photo)),jiwuGalleryPhotoColors(display,ordered));
   }
   return card;
 }
