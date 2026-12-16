@@ -228,13 +228,14 @@ body{font-family:Arial,sans-serif;background:#f9f9f9;margin:0;padding:0;color:va
 #variant-color-options[data-apparel-colors].single-line .variant-option,[data-apparel-colors].single-line .variant-option{flex:1 0 27px;min-width:27px}
 [data-apparel-colors].single-line .color-dot{width:clamp(17px,5vw,20px);height:auto;aspect-ratio:1}
 .photo-dots button.active{background:#555}
- .card .photo-dots.photo-swatches{max-width:112px;gap:3px;flex-wrap:wrap}
- .card .photo-dots.photo-swatches button{width:9px;height:9px;flex:0 0 auto}
- .group-grid>.card>.product-gallery>.photo-dots.photo-swatches{padding-block:2px}
- .card .photo-dots .photo-swatch.active{outline:1px solid #79716b;outline-offset:1px}
- .card-overlay .card .photo-dots.photo-swatches{max-width:200px;gap:7px}
- .card-overlay .card .photo-dots.photo-swatches button{width:15px;height:15px}
- .variant-card .photo-dots .photo-swatch.active{outline:1px solid #79716b;outline-offset:1px}
+.card .color-dots[data-photo-swatches] .color-dot,
+.variant-card .color-dots[data-photo-swatches] .color-dot{appearance:none;padding:0;cursor:pointer;pointer-events:auto}
+ .color-dots[data-photo-swatches]{display:grid;justify-items:center;gap:4px;width:74px}
+ .color-dots[data-photo-swatches] .photo-swatch-row{display:flex;align-items:center;justify-content:center;gap:4px;min-width:0}
+ .card-overlay .card .color-dots[data-photo-swatches] .photo-swatch-row{gap:2px}
+ .color-dots[data-photo-swatches] .color-dot.active{outline:1px solid #79716b;outline-offset:1px}
+.card-overlay .card .color-dots[data-photo-swatches]{width:39px;max-width:100%;gap:2px}
+.card-overlay .card .color-dots[data-photo-swatches] .color-dot{width:5.5px;height:5.5px}
 .photo-arrow:focus-visible,.photo-dots button:focus-visible{outline:2px solid #f5b080;outline-offset:2px}
 .delivery-options{display:flex;flex-wrap:wrap;gap:12px;margin:8px 0 12px;text-align:left;font-size:14px;color:#333}.delivery-options[hidden]{display:none}.delivery-options label{display:flex;align-items:center;gap:4px;cursor:pointer}.delivery-options input{margin:0;width:16px;height:16px}
 @media(width > 767px){
@@ -430,16 +431,52 @@ function jiwuGalleryPhotoColors(item,photos){
   img.draggable=false;
   let index=Math.max(0,Math.min(startIndex,photos.length-1));
   const dots=document.createElement('div');dots.className='photo-dots';
-   if(swatches.some(Boolean)){dots.classList.add('photo-swatches');box.dataset.swatches=JSON.stringify(swatches);}
+  const card=box.closest('.card,.variant-card');
+  card?.querySelector('[data-photo-swatches]')?.remove();
+  const colors=document.createElement('div');colors.className='color-dots';
+  colors.dataset.photoSwatches='';colors.setAttribute('role','group');colors.setAttribute('aria-label','顏色');
+  const labeled=swatches.map((row,i)=>({row,i})).filter(entry=>entry.row);
+  const rowCount=Math.ceil(labeled.length/5);
+  const baseCount=rowCount?Math.floor(labeled.length/rowCount):0,extra=rowCount?labeled.length%rowCount:0;
+  let offset=0;
+  for(let rowIndex=0;rowIndex<rowCount;rowIndex++){
+   const line=document.createElement('div');line.className='photo-swatch-row';
+   const count=baseCount+(rowIndex<extra?1:0);
+   for(const {row,i} of labeled.slice(offset,offset+count)){
+    const button=document.createElement('button');button.type='button';button.className='color-dot';
+    const fabric=jiwuPhotoFabricSwatch(row.name,row.hex),style=jiwuApparelSwatch(row.hex);
+    button.dataset.photoIndex=i;button.setAttribute('aria-label',row.name||'顏色');
+    if(row.name)button.title=row.name;
+    if(fabric)button.dataset.fabricSwatch=fabric.mode;
+    button.style.background=fabric?.background||style.background;
+    button.style.border=fabric?'1px solid #d3c9c3':style.border;
+    button.onclick=e=>{e.stopPropagation();show(i);};line.appendChild(button);
+   }
+   colors.appendChild(line);offset+=count;
+  }
+  if(card&&colors.childElementCount){
+    box.dataset.swatches=JSON.stringify(swatches);
+    const anchor=card.querySelector('.price,.variant-price')||card.querySelector('.name,.variant-name')||box;
+    anchor.after(colors);
+  }
   function show(next){
     index=(next+photos.length)%photos.length;
     setCatalogImage(img,photos[index],img.dataset.immediate==='true'||box.isConnected);img.dataset.full=photos[index];
     box.dataset.photos=JSON.stringify(photos);box.dataset.index=String(index);
+    const first=Math.max(0,Math.min(index-4,photos.length-9));
     [...dots.children].forEach((dot,i)=>{
-      dot.classList.toggle('active',i===index);
-      dot.setAttribute('aria-pressed',String(i===index));
+      const target=first+i;
+      dot.dataset.photoIndex=target;
+      dot.setAttribute('aria-label',`第 ${target+1} 張照片`);
+      dot.classList.toggle('active',target===index);
+      dot.setAttribute('aria-pressed',String(target===index));
     });
+    for(const swatch of colors.querySelectorAll('.color-dot')){
+      const active=Number(swatch.dataset.photoIndex)===index;
+      swatch.classList.toggle('active',active);swatch.setAttribute('aria-pressed',String(active));
+    }
   }
+  box.jiwuShowPhoto=show;
   if(photos.length>1){
     for(const [label,step,symbol] of [['上一張照片',-1,'‹'],['下一張照片',1,'›']]){
       const button=document.createElement('button');button.type='button';
@@ -447,20 +484,11 @@ function jiwuGalleryPhotoColors(item,photos){
       button.textContent=symbol;button.setAttribute('aria-label',label);
       button.onclick=e=>{e.stopPropagation();show(index+step)};box.appendChild(button);
     }
-    photos.forEach((_,i)=>{
+    for(let i=0;i<Math.min(9,photos.length);i++){
       const dot=document.createElement('button');dot.type='button';
-      const row=swatches[i],name=row?.name;
-       dot.setAttribute('aria-label',name||`第 ${i+1} 張照片`);
-       if(row){
-         const fabric=jiwuPhotoFabricSwatch(name,row.hex),swatch=jiwuApparelSwatch(row.hex);
-         dot.classList.add('photo-swatch');
-         if(fabric)dot.dataset.fabricSwatch=fabric.mode;
-         dot.style.background=fabric?.background||swatch.background;
-         dot.style.border=fabric?'1px solid #d3c9c3':swatch.border;
-         if(name)dot.title=name;
-       }
-      dot.onclick=e=>{e.stopPropagation();show(i)};dots.appendChild(dot);
-    });box.appendChild(dots);
+      dot.onclick=e=>{e.stopPropagation();show(Number(dot.dataset.photoIndex));};
+      dots.appendChild(dot);
+    }box.appendChild(dots);
     let touch=null,suppressUntil=0;
     box.addEventListener('touchstart',e=>{
       touch=e.touches.length===1?{x:e.touches[0].clientX,y:e.touches[0].clientY}:null;
@@ -479,15 +507,7 @@ function jiwuGalleryPhotoColors(item,photos){
       if(Date.now()<suppressUntil){e.preventDefault();e.stopPropagation();}
     },true);
   }
-  if(photos.length===1&&swatches[0]){
-     const row=swatches[0],fabric=jiwuPhotoFabricSwatch(row.name,row.hex),style=jiwuApparelSwatch(row.hex);
-     const swatch=document.createElement('button');swatch.type='button';swatch.className='photo-swatch';
-     swatch.setAttribute('aria-label',row.name||'顏色');if(row.name)swatch.title=row.name;
-     if(fabric)swatch.dataset.fabricSwatch=fabric.mode;
-     swatch.style.background=fabric?.background||style.background;swatch.style.border=fabric?'1px solid #d3c9c3':style.border;
-     swatch.onclick=e=>e.stopPropagation();dots.append(swatch);box.append(dots);
-   }
-   show(index);
+  show(index);
  }
  function restoreProductGallery(card){
   const box=card.querySelector('.product-gallery');
@@ -1197,7 +1217,7 @@ function jiwuTalkingCardGallery(card,item,selectedPhoto,colorRows=null){
   swatch.disabled=target<0;
   swatch.onclick=event=>{
    event.stopPropagation();
-   card.querySelectorAll('.photo-dots button')[target]?.click();
+   card.querySelector('.product-gallery')?.jiwuShowPhoto?.(target);
   };
  }
 }
