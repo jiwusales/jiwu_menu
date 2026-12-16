@@ -143,6 +143,8 @@ body{font-family:Arial,sans-serif;background:#f9f9f9;margin:0;padding:0;color:va
 .color-dot{width:10px;height:10px;border-radius:50%;border:0;box-sizing:border-box;display:inline-block;flex:0 0 auto}
 .variant-card .color-dots{margin:4px auto 6px}
 .variant-card .color-dot{width:12px;height:12px}
+/* Color swatches belong to the opened card only; keep the list gallery dots. */
+.group-grid > .card .color-dots{display:none!important}
 @media (max-width:479px){
   .group-grid .card .color-dots:has(> .color-dot:nth-child(6):last-child){
     display:grid;grid-template-columns:repeat(6,minmax(0,1fr));column-gap:2px;
