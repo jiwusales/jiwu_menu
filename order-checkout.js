@@ -79,6 +79,7 @@ window.handleCheckoutEntry=async function(){
  if(mobile()){
   if(!requireChoices())return;
   const message=generateLineMessage().replace(/（自取）$/,'')+'\n'+[payment,deliveryText(delivery)].filter(Boolean).join('/');
+  if(typeof window.jiwuLaunchLineCheckout==='function')return window.jiwuLaunchLineCheckout(message);
   window.location.href=CONFIG.LINE_MSG_URL+encodeURIComponent(message);
   setTimeout(()=>{cart=[];saveCart();updateCartUI();toggleCart(false);},1500);
  }else{document.getElementById('send-btn').disabled=false;document.getElementById('send-btn').textContent='確認訂購';openCheckoutModal();syncChoices();}
