@@ -1937,7 +1937,9 @@ function openVariantPicker(e,variants,viewedItem){
     const photos=selectedItem.images||productPhotos(selectedItem.img||first.img);
     const options=v.sizes||[];
     // 圖片張數與格式數量相同時，依後台排列順序對應。
-    const imageIndex=options.length>1&&photos.length===options.length?Math.max(0,options.indexOf(selectedSize)):0;
+    const matched=matrix&&Array.isArray(selectedItem.manualPhotoColors)?selectedItem.manualPhotoColors.find(row=>row?.name==='配色：'+matrixColor):null;
+    const colorPhoto=matched?photos.indexOf(matched.image):-1;
+    const imageIndex=colorPhoto>=0?colorPhoto:options.length>1&&photos.length===options.length?Math.max(0,options.indexOf(selectedSize)):0;
     mountProductGallery(imgEl,photos,imageIndex,jiwuGalleryPhotoColors(selectedItem,photos));
     priceEl.textContent=getDisplayPrice(selectedItem.price);
     realSizeEl.textContent=String(selectedItem.actualSize||'').replace(/^[^:：]*[:：]\s*/, '');
