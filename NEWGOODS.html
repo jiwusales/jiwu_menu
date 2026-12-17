@@ -126,7 +126,7 @@ body{font-family:Arial,sans-serif;background:#f9f9f9;margin:0;padding:0;color:va
 #banner-wrapper img{width:100%;height:auto;display:block;margin:0 auto 4px}
 .type-divider{display:flex;align-items:center;justify-content:center;margin:15px 0 8px;font-weight:bold;scroll-margin-top:95px;color:var(--text-color);font-size:16px}
 .type-divider::before,.type-divider::after{content:"";flex:1;border-top:1px solid #ddd;margin:0 10px}
-.group-grid{display:grid;grid-template-columns:repeat(4,minmax(0,min(86px,calc((100% - 18px) / 4))));justify-content:start;gap:6px}
+.group-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));justify-content:start;gap:6px}
 .group-grid>.card{box-sizing:border-box;min-width:0;height:166px}
 @media(min-width:480px){.group-grid{grid-template-columns:repeat(auto-fill,120px)}}
 .card{border:2px solid var(--theme-color);border-radius:8px;background:#fff;text-align:center;cursor:pointer;overflow:hidden;transition:.2s;position:relative}
