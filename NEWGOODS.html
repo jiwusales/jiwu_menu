@@ -1019,8 +1019,11 @@ function jiwuCatalogSpecHtml(items){
     if(typeof jiwuCatalogApparelDiameter==='function'){
       const diameter=jiwuCatalogApparelDiameter(raw).size;if(diameter)return diameter;
     }
-    if(jiwuPhysicalSizeGroups(raw).length)return raw;
     const parsed=parseItemVariant(item);
+    const dimensions=jiwuPhysicalSizeGroups(raw);
+    // Keep long measurement lists in the picker. Save a single dimension on the card.
+    if(dimensions.length>1)return '';
+    if(dimensions.length)return raw;
     const physical=String(parsed.realSize||'').trim();
     if(parsed.colorCode)return physical&&!placeholder(physical)&&physical!==raw?physical:'';
     return physical&&!placeholder(physical)?physical:raw;
@@ -2611,7 +2614,7 @@ function createCard(variants,sectionColor=""){
   }
 
   card.onclick=e=>{
-    if(isVariant)pickVariant(e);
+    if(isVariant||jiwuPhysicalSizeGroups(parsedItem.realSize).length>1)pickVariant(e);
     else zoomCard(card);
   };
   const display=jiwuCatalogCoverItem(variants)||item,photo=jiwuCatalogCover(display);
