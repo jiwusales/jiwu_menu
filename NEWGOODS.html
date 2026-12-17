@@ -260,6 +260,50 @@ body{font-family:Arial,sans-serif;background:#f9f9f9;margin:0;padding:0;color:va
 <script type="module" src="cart-live.js?v=20261209-apparel-variants"></script>
 <script src="catalog-locate.js?v=20261030-collection-wishes-v1" defer></script>
 <link rel="stylesheet" href="order-checkout.css?v=20261104-cardless-aligned">
+<script>function jiwuColorStyleMatrix(options){
+ if(!Array.isArray(options)||options.length<4)return null;
+ const rows=options.map((value,index)=>{
+  const m=String(value).trim().match(/^([^・·]{1,20})\s*[・·]\s*([^・·]{1,35})$/u);
+  const color=m?.[1].trim(),style=m?.[2].trim();
+  if(!color||!style||!/(?:色|粉|紅|橘|黃|綠|藍|紫|黑|白|灰|棕|咖啡|米|金|銀|格紋|千鳥格|點點)$/u.test(color))return null;
+  return {value,index,color,style};
+ });
+ if(rows.some(row=>!row))return null;
+ const byColor=new Map(),byStyle=new Map();
+ for(const row of rows){
+  if(!byColor.has(row.color))byColor.set(row.color,[]);
+  const group=byColor.get(row.color);
+  if(group.some(other=>other.style===row.style))return null;
+  group.push(row);
+  if(!byStyle.has(row.style))byStyle.set(row.style,new Set());
+  byStyle.get(row.style).add(row.color);
+ }
+ return byColor.size>1&&[...byStyle.values()].filter(set=>set.size>1).length>1?byColor:null;
+}
+function jiwuFillCatalogRows(grid,cardSelector,minTrack,fixedCount,watch=false){
+ const layout=()=>{
+  if(!grid.isConnected)return;
+  const css=getComputedStyle(grid);
+  const gap=parseFloat(css.columnGap)||0;
+  const width=grid.clientWidth-(parseFloat(css.paddingLeft)||0)-(parseFloat(css.paddingRight)||0);
+  if(width<=0)return;
+  const cols=Math.max(1,fixedCount(grid)||Math.floor((width+gap)/(minTrack()+gap)));
+  const track=(width-(cols-1)*gap)/cols;
+  grid.style.setProperty('--launch-catalog-track',track+'px');
+  const cards=[...grid.children].filter(card=>card.matches(cardSelector));
+  for(const card of cards){
+   const span=Math.min(cols,Number(card.dataset.launchCardSpan)||1);
+   const basis=Math.floor((track*span+gap*(span-1))*64)/64;
+   card.style.setProperty('--jiwu-card-basis',basis+'px');
+   card.style.setProperty('--jiwu-card-grow',span);
+  }
+  grid.classList.add('jiwu-fill-catalog-rows');
+ };
+ layout();
+ if(watch){const observer=new ResizeObserver(layout);observer.observe(grid);return observer;}
+ return layout;
+}
+</script><style>.group-grid.jiwu-fill-catalog-rows{display:flex;flex-wrap:wrap}.group-grid.jiwu-fill-catalog-rows>.card{box-sizing:border-box;min-width:0;flex:1 0 var(--jiwu-card-basis,100%);transition:filter .2s,border-color .2s}.variant-card .jiwu-matrix-options .variant-option{min-width:30px}.variant-card .jiwu-matrix-options{gap:4px}</style>
 </head>
 
 <body>
@@ -1796,6 +1840,17 @@ function openVariantPicker(e,variants,viewedItem){
   )];
 
   const hasAnySizes=allSizes.length>0;
+  // Only split an existing combined label for display. The exact original
+  // label remains selectedSize for cart identity and order registration.
+  const matrix=colors.length?null:jiwuColorStyleMatrix(allSizes);
+  let matrixColor=matrix&&([...matrix].find(([,rows])=>rows.some(row=>row.value===selectedSize))?.[0]||matrix.keys().next().value);
+  if(matrix){
+    sizeBox.classList.add('jiwu-matrix-options');
+    sizeSection.insertAdjacentHTML('afterbegin','<div class="variant-label">款式</div>');
+    colorSection.after(sizeSection);
+    sizeBox.setAttribute('role','group');sizeBox.setAttribute('aria-label','款式');
+    colorBox.setAttribute('role','group');colorBox.setAttribute('aria-label','顏色');
+  }
 
   function rowsForSelectedColor(){
     if(!colors.length||!selectedColor)return available;
@@ -1826,7 +1881,8 @@ function openVariantPicker(e,variants,viewedItem){
   }
 
   function renderSizeButtons(){
-    const validSizes=validSizesForSelectedColor();
+    const matrixRows=matrix?.get(matrixColor);
+    const validSizes=matrixRows?matrixRows.map(row=>row.value):validSizesForSelectedColor();
 
     if(!hasAnySizes||!validSizes.length){
       selectedSize="";
@@ -1847,7 +1903,7 @@ function openVariantPicker(e,variants,viewedItem){
       const b=document.createElement('button');
       b.className='variant-option';
       b.dataset.value=size;
-      b.textContent=size;
+      b.textContent=matrixRows?.find(row=>row.value===size)?.style||size;
       b.classList.toggle('active',size===selectedSize);
       const matching=rowsForSelectedColor().filter(item=>(parseItemVariant(item).sizes||[]).includes(size));
       if(matching.length&&matching.every(item=>getItemOrderInfo(item,size).tagKey==='SOLD OUT')){
@@ -1868,7 +1924,7 @@ function openVariantPicker(e,variants,viewedItem){
   function updateColorButtons(){
     colorBox.querySelectorAll('.variant-option').forEach(b=>{
       b.disabled=false;
-      jiwuPickerActive(b,b.dataset.value===selectedColor);
+      jiwuPickerActive(b,b.dataset.value===(matrix?matrixColor:selectedColor));
     });
   }
 
@@ -1919,7 +1975,20 @@ function openVariantPicker(e,variants,viewedItem){
     addBtn.disabled=!!selectedItem.paused;
   }
 
-  if(colors.length){
+  if(matrix){
+    for(const [color,rows] of matrix){
+      const b=document.createElement('button');b.type='button';b.className='variant-option';
+      b.dataset.value=color;b.textContent=color;
+      b.onclick=ev=>{
+        ev.stopPropagation();
+        const style=matrix.get(matrixColor)?.find(row=>row.value===selectedSize)?.style;
+        matrixColor=color;
+        selectedSize=(rows.find(row=>row.style===style)||rows[0]).value;
+        renderSizeButtons();setChosen();
+      };
+      colorBox.appendChild(b);
+    }
+  }else if(colors.length){
     const swatches=new Map();
     for(const item of available){
       if(!item.catalogCover?.family)continue;
@@ -2388,7 +2457,10 @@ function jiwuCanvasSections(items,panels){
 }
 
 
+let jiwuStoreRowObservers=[];
 function renderItems(){
+  for(const observer of jiwuStoreRowObservers)observer.disconnect();
+  jiwuStoreRowObservers=[];
   const container=document.getElementById('items-wrapper');
   container.style.visibility='visible';
   container.removeAttribute('aria-busy');
@@ -2440,6 +2512,7 @@ function renderItems(){
     grid.appendChild(soldOutCards);
     block.appendChild(grid);
     container.appendChild(block);
+    jiwuStoreRowObservers.push(jiwuFillCatalogRows(grid,'.card',()=>120,()=>innerWidth<480?4:0,true));
   });
 
 }
