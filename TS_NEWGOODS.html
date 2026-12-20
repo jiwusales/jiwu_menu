@@ -984,7 +984,7 @@ function jiwuCatalogSpecHtml(items){
   }).filter(Boolean).map(jiwuCardPhysicalDisplay))];
   const sizeText=sizes.join(' / ');
   if(!sizeText)return '';
-  return '<div class="size"><span class="product-physical-size" style="white-space:pre-wrap;overflow-wrap:anywhere">'+jiwuSpecEscape(sizeText)+'</span></div>';
+  return '<div class="size"><span class="product-physical-size" style="white-space:pre-wrap;overflow-wrap:anywhere">'+jiwuSpecEscape(sizeText.replace(/以[內内]/g,'內'))+'</span></div>';
 }
 
 function jiwuCartFormatSuffix(item){
@@ -1721,7 +1721,7 @@ function jiwuOpenApparelPicker(event,item,sourceCards=[item]){
   stock.style.display=show?'flex':'none';stock.textContent=chosenInfo.tagText||'';stock.style.background=chosenInfo.tagBg;stock.style.color=chosenInfo.tagColor;
   add.textContent=chosen.paused?'暫停收單':chosenInfo.tagKey==='SOLD OUT'?'補貨登記':'加入購物車';
   find('[data-apparel-price]').textContent=missingPrice?'此規格尚未定價':getDisplayPrice(chosen.price);
-  find('[data-apparel-measurement]').textContent=chosen.actualSize.replace(/(\d)\s*cm\b/gi,'$1').replace(/(\d)(?=[寬肩袖])/g,'$1 ');
+  find('[data-apparel-measurement]').textContent=chosen.actualSize.replace(/(\d)\s*cm\b/gi,'$1').replace(/(\d)(?=[寬肩袖])/g,'$1 ').replace(/以[內内]/g,'內');
   if(card&&jiwuIsTalkingApparel(row.sourceCard)){
    card.dataset.apparelSizeChoice=selectedSize;
    if((paired||row.bySize&&!jiwuUseSavedPhotoOrder(row.sourceCard))&&card.querySelector('.product-gallery img')?.dataset.full!==fastImg(chosen.img))jiwuTalkingCardGallery(card,row.sourceCard,chosen.img);
@@ -1999,7 +1999,7 @@ function openVariantPicker(e,variants,viewedItem,viewedPhoto){
       }
     });
     priceEl.textContent=getDisplayPrice(selectedItem.price);
-    realSizeEl.textContent=String(selectedItem.actualSize||'').replace(/^[^:：]*[:：]\s*/, '');
+    realSizeEl.textContent=String(selectedItem.actualSize||'').replace(/^[^:：]*[:：]\s*/, '').replace(/以[內内]/g,'內');
 
     const info=getProductStockTag(selectedItem);
     const showTag=info.tagKey&&CONFIG.VISIBLE_STOCK_TAGS.includes(info.tagKey);
