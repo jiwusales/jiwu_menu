@@ -354,6 +354,17 @@ function domesticShippingText(note){
   }
   return '';
 }
+function dispatchDateText(settings){
+  const raw=typeof settings.shipDate==='string'?settings.shipDate.trim():'';
+  if(raw){
+    const iso=raw.match(/^\d{4}-(\d{2})-(\d{2})$/);
+    const date=iso?Number(iso[1])+'月'+Number(iso[2])+'日':raw.replace(/\s*(?:出荷|出貨)$/,'').trim();
+    if(date)return date+'出荷';
+  }
+  // Older public responses put dispatch in the generated group note only.
+  return String(settings.note??'').split(/[｜|\r\n、，,；;]+/).map(part=>part.trim())
+    .find(part=>/\d{1,2}月/.test(part)&&/(?:出荷|出貨)$/.test(part))?.replace(/出貨$/,'出荷')||'';
+}
 function fitTopMessage(){
   const message=document.getElementById('top-msg');
   if(!message?.clientWidth)return;
@@ -636,6 +647,7 @@ function renderLaunchCatalog(data,refresh,group){
           groupPrimaryColor="";
           bannerCount=0;
           lastNote="";
+          delete groupSettings[rawGroup]?.shipDate;
         }
 
         if(launchGroupId)lastLaunchGroupId=launchGroupId;
@@ -656,7 +668,7 @@ function renderLaunchCatalog(data,refresh,group){
         lastNote=getV(r,COL.note)||lastNote;
         if(lastGroup){
           const config=productConfig;
-          groupSettings[lastGroup]={...groupSettings[lastGroup],noGuarantee:productConfig.noGuarantee===true||groupSettings[lastGroup]?.noGuarantee===true,color:groupPrimaryColor,note:lastNote,...(Array.isArray(config.panels)&&config.panels.length?{panels:config.panels}:{})};
+          groupSettings[lastGroup]={...groupSettings[lastGroup],noGuarantee:productConfig.noGuarantee===true||groupSettings[lastGroup]?.noGuarantee===true,color:groupPrimaryColor,note:lastNote,...(typeof productConfig.shipDate==='string'?{shipDate:productConfig.shipDate}:{}),...(Array.isArray(config.panels)&&config.panels.length?{panels:config.panels}:{})};
         }
 
         return{
@@ -746,9 +758,9 @@ function applyGroupSettings(groupName){
   const topMsg=document.getElementById('top-msg');
 
   if(topMsg){
-    const shipping=domesticShippingText(settings.note);
-    topMsg.textContent=shipping;
-    topMsg.title=shipping;
+    const notice=[dispatchDateText(settings),domesticShippingText(settings.note)].filter(Boolean).join('｜');
+    topMsg.textContent=notice;
+    topMsg.title=notice;
     fitTopMessage();
   }
 
