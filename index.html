@@ -94,10 +94,15 @@ homeCatalogRequest.catch(()=>{});
     .role-buttons .item img{width:100%;border-radius:10px;transition:transform .2s}
     .role-buttons .item span{display:block;font-size:.85em;color:#333;margin-top:8px;font-weight:bold}
     @media(max-width:600px){
-      .role-buttons{padding:0 2vw}
-      .role-buttons .row{display:grid;grid-template-columns:repeat(4,minmax(0,100px));gap:2vw}
+      .role-buttons{--icon-size:min(22.5vw,100px);max-width:460px;padding:0}
+      .role-buttons .row{flex-wrap:nowrap;justify-content:space-evenly;gap:0}
       .role-buttons .item{width:auto}
-      .role-buttons .item span{font-size:clamp(11px,3.5vw,.85em)}
+      .role-buttons .item a{display:block}
+      /* 各圖兩側的透明留白不計入組寬，讓圖案和名稱中較寬的那個決定間距。 */
+      .role-buttons .item img{width:var(--icon-size);margin-inline:calc(-.13 * var(--icon-size))}
+      .role-buttons a[href="CHWBM.html"] img{margin-inline-start:calc(-.09 * var(--icon-size))}
+      .role-buttons a[href="CKRUD.html"] img{margin-inline:calc(-.04 * var(--icon-size))}
+      .role-buttons .item span{font-size:clamp(11px,3.5vw,.85em);margin-top:6px}
     }
     footer{text-align:center;padding:20px 10px;font-size:1em;color:#333}
   </style>
