@@ -83,7 +83,6 @@ homeCatalogRequest.catch(()=>{});
       .carousel-page{padding:0 50px;gap:8px}.carousel-arrow{font-size:34px}.item-caption{font-size:12px;margin-top:3px}
       .carousel-dots{margin:8px 0 14px}
       .section-divider{padding:9px 0;margin-bottom:14px}
-      .role-buttons{margin:12px auto 18px}.role-buttons .row{gap:12px}.role-buttons .item{width:78px}.role-buttons .item span{margin-top:5px;font-size:.78em}
     }
     .section-divider{width:100%;padding:12px 0;font-weight:bold;font-size:1.1em;text-align:center;background-color:#dac7b7;color:#fff;margin-bottom:25px}
     .social-divider{background-color:#F9F6F0;display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:20px;padding:15px 0;margin-top:40px}
@@ -94,6 +93,12 @@ homeCatalogRequest.catch(()=>{});
     .role-buttons .item{width:100px;text-align:center}
     .role-buttons .item img{width:100%;border-radius:10px;transition:transform .2s}
     .role-buttons .item span{display:block;font-size:.85em;color:#333;margin-top:8px;font-weight:bold}
+    @media(max-width:600px){
+      .role-buttons{padding:0 2vw}
+      .role-buttons .row{display:grid;grid-template-columns:repeat(4,minmax(0,100px));gap:2vw}
+      .role-buttons .item{width:auto}
+      .role-buttons .item span{font-size:clamp(11px,3.5vw,.85em)}
+    }
     footer{text-align:center;padding:20px 10px;font-size:1em;color:#333}
   </style>
 </head>
