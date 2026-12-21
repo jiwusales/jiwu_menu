@@ -300,15 +300,16 @@ catalogDataRequest.catch(()=>{});
   .stock-tag,.variant-stock{scale:.75;transform-origin:top left}
 }
 
-/* Names share one start line whether or not the image has gallery dots. */
-.group-grid > .card > .product-gallery{display:flow-root;height:110px}
-.group-grid > .card > img + .name{margin-top:16px}
-.group-grid > .card > .product-gallery > .photo-dots{
-  box-sizing:border-box;height:15px;flex-wrap:nowrap;justify-content:safe center;max-width:calc(100% - 12px);
+/* Keep the name 1px from either a regular or a gallery image. */
+.group-grid > .card > .product-gallery{display:flow-root}
+.group-grid > .card > img + .name,
+.group-grid > .card > .product-gallery + .name{margin-top:1px}
+.group-grid > .card > .card-photo-dots{
+  box-sizing:border-box;height:15px;flex-wrap:nowrap;justify-content:safe center;max-width:calc(100% - 12px);margin:0 auto;
   overflow-x:auto;overflow-y:hidden;scrollbar-width:none
 }
-.group-grid > .card > .product-gallery > .photo-dots > button{flex:0 0 auto}
-.group-grid > .card > .product-gallery > .photo-dots::-webkit-scrollbar{display:none}
+.group-grid > .card > .card-photo-dots > button{flex:0 0 auto}
+.group-grid > .card > .card-photo-dots::-webkit-scrollbar{display:none}
 .group-grid > .card > .name > span{vertical-align:top}
 </style>
 <script type="module" src="cart-live.js?v=20261209-apparel-variants"></script>
@@ -405,6 +406,9 @@ function mountProductGallery(img, photos, startIndex=0){
   if(!photos.length)return;
   const old=img.closest('.product-gallery');
   if(old){old.replaceWith(img);}
+  const card=img.parentElement;
+  const cardName=card?.matches('.card')?card.querySelector(':scope > .name'):null;
+  if(cardName)card.querySelector(':scope > .card-photo-dots')?.remove();
   const box=document.createElement('div');
   box.className='product-gallery';
   img.replaceWith(box);box.appendChild(img);
@@ -431,7 +435,9 @@ function mountProductGallery(img, photos, startIndex=0){
       const dot=document.createElement('button');dot.type='button';
       dot.setAttribute('aria-label',`第 ${i+1} 張照片`);
       dot.onclick=e=>{e.stopPropagation();show(i)};dots.appendChild(dot);
-    });box.appendChild(dots);
+    });
+    if(cardName){dots.classList.add('card-photo-dots');cardName.after(dots);}
+    else box.appendChild(dots);
     let touch=null,suppressUntil=0;
     box.addEventListener('touchstart',e=>{
       touch=e.touches.length===1?{x:e.touches[0].clientX,y:e.touches[0].clientY}:null;
