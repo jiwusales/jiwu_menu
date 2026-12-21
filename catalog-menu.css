@@ -1,0 +1,130 @@
+.top-bar .menu-btn {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: 20px/1 Arial, sans-serif;
+  cursor: pointer;
+}
+.top-bar .menu-btn:disabled { visibility: hidden; }
+#menu-overlay {
+  position: fixed;
+  inset: 0;
+  background: #0006;
+  z-index: 10000;
+  touch-action: none;
+}
+#side-menu {
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: min(220px, 90vw);
+  background: #fff;
+  z-index: 10001;
+  box-shadow: 2px 0 10px #0002;
+  text-align: left;
+  transform: translateX(-110%);
+  visibility: hidden;
+  transition: transform .3s ease, visibility .3s;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+#side-menu.open { transform: translateX(0); visibility: visible; }
+#side-menu .menu-header {
+  padding: 10px;
+  background: var(--theme-color);
+  color: white;
+  font-weight: bold;
+  display: flex;
+  align-items: center;
+  text-decoration: none;
+}
+#side-menu .header-icon { width: 28px; height: 28px; object-fit: contain; margin-right: 10px; }
+
+/* A launch may have a white theme before its data arrives. */
+:root[style*="--theme-color: #fff;" i] .menu-btn,
+:root[style*="--theme-color: #ffffff;" i] .menu-btn { color: #555; }
+:root[style*="--theme-color: #fff;" i] #side-menu .menu-header,
+:root[style*="--theme-color: #ffffff;" i] #side-menu .menu-header { background: #fbcc7e; }
+
+#side-menu .menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 20px;
+  font-size: 14px;
+  color: #555;
+  border-bottom: 1px solid #f0f0f0;
+  text-decoration: none;
+}
+#side-menu .menu-item img { width: 36px; height: 36px; object-fit: contain; }
+#side-menu-items .menu-item:last-child { border-bottom: 0; }
+#side-menu-items .menu-item:active { background: #f9f9f9; }
+
+#side-menu .launch-summary {
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+  background: #fff;
+  padding-right: 16px;
+}
+#side-menu .launch-summary img { box-sizing: border-box; padding: 4px; }
+.launch-summary::-webkit-details-marker { display: none; }
+.launch-summary > span:first-of-type { flex: 1; }
+.launch-chevron {
+  width: 7px;
+  height: 7px;
+  border: solid #777;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+  margin: 0 3px 4px 0;
+  transition: transform .16s ease;
+}
+#launch-menu[open] .launch-chevron { transform: rotate(225deg); margin-bottom: 0; }
+.launch-group-list {
+  box-sizing: border-box;
+  max-height: max(128px, calc(100vh - var(--menu-fixed-height, 352px) - 10px));
+  max-height: max(128px, calc(100dvh - var(--menu-fixed-height, 352px) - 10px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #ccc #fff;
+  border-bottom: 1px solid #eee;
+  background: #fff;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #555;
+  scroll-padding-top: 28px;
+}
+.launch-group-list:not(:has(section)) { padding: 10px 19px; }
+.launch-group-list button {
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  background: none;
+  border: 0;
+  padding: 4px 0;
+  cursor: pointer;
+}
+.launch-ip-group h3 {
+  position: sticky;
+  top: 0;
+  margin: 0;
+  padding: 7px 16px 5px;
+  background: #f8f8f8;
+  color: #555;
+  font-size: 11px;
+  line-height: 1.3;
+  letter-spacing: .25px;
+  border-bottom: 1px solid #eee;
+}
+.launch-group-link {
+  display: block;
+  box-sizing: border-box;
+  color: #4a4a4a;
+  text-decoration: none;
+  padding: 8px 14px 8px 19px;
+  min-height: 36px;
+  border-bottom: 1px solid #f4f1ed;
+  overflow-wrap: anywhere;
+}
+.launch-group-link:active, .launch-group-link:hover { background: #fff3dd; color: #614928; }
+#side-menu :focus-visible { outline: 2px solid #e7ac5f; outline-offset: -2px; }
