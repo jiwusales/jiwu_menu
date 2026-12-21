@@ -2,13 +2,13 @@
   'use strict';
 
   const button = document.querySelector('.top-bar .menu-btn');
-  const imageBase = 'https://raw.githubusercontent.com/jiwusales/imgh/main/images_1350/';
   const catalogs = [
-    ['吉伊卡哇', 'CHWBM.html', imageBase + '12-2025xia-ri-1_9ee5e5c6.png'],
-    ['吉伊卡哇樂園', 'CParkBM.html', imageBase + 'ckwp-icon_3c0d01bb.png'],
-    ['劇場版人魚島', 'CKRUD.html', 'icons/mermaid-island-58e7d488.png'],
-    ['Nagano白熊', 'NGNBM.html', imageBase + 'icon019_c9abf023.png']
+    ['吉伊卡哇', 'CHWBM.html', '12-2025xia-ri-1_9ee5e5c6.png'],
+    ['吉伊卡哇樂園', 'CParkBM.html', 'ckwp-icon_3c0d01bb.png'],
+    ['劇場版人魚島', 'CKRUD.html', 'image_5ac485f6.png'],
+    ['Nagano白熊', 'NGNBM.html', 'icon019_c9abf023.png']
   ];
+  const imageBase = 'https://raw.githubusercontent.com/jiwusales/imgh/main/images_1350/';
   const priority = [
     ['吉伊卡哇', /吉伊|ちいかわ|chiikawa/i],
     ['白熊', /白熊|ナガノ|nagano/i],
@@ -32,7 +32,7 @@
       <div id="side-menu-items">
         ${catalogs.map(([name, page, image]) => `
           <a class="menu-item" href="${page}">
-            <img src="${image}" alt="" loading="lazy" decoding="async">${name}
+            <img src="${imageBase}${image}" alt="" loading="lazy" decoding="async">${name}
           </a>`).join('')}
       </div>
     </nav>
