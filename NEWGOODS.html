@@ -698,6 +698,7 @@ function renderLaunchCatalog(data,refresh,group){
           role:getV(r,COL.role)||" ",
           kind:String(productConfig.productKind||''),
           draftHidden:productConfig.draftHidden===true,
+          publicProductNote:typeof productConfig.publicProductNote==='string'?productConfig.publicProductNote:'',
           name:getV(r,COL.name),
           originalPrice:getV(r,COL.originalPrice),
           price:getV(r,COL.price),
@@ -938,6 +939,8 @@ function jiwuCardPhysicalDisplay(value){
 
 function jiwuCatalogSpecHtml(items){
   const rows=Array.isArray(items)?items:[items];
+  const notes=[...new Set(rows.map(item=>String(item?.publicProductNote??'').trim()).filter(Boolean))];
+  if(notes.length)return '<div class="size"><span class="product-physical-size" style="white-space:pre-wrap;overflow-wrap:anywhere">'+jiwuSpecEscape(notes.join('\n'))+'</span></div>';
   const specs=rows.map(item=>({item,spec:jiwuSplitProductSpec(item?.size,item?.format)}));
   const placeholder=value=>/^(?:-|—|–|―|－)+$|^(?:F|FREE|フリー|均碼)$/i.test(value);
   const formats=[...new Set(specs.flatMap(({item,spec})=>{
