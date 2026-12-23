@@ -51,7 +51,8 @@ window.jiwuErrorText=function(error,kind){
   
 <script>
 // 首頁開團資料與圖片並行下載。
-const homeCatalogRequest=jiwuReadCatalog('https://jiwu-mac-relay.jiwusales.workers.dev/functions/v1/jiwu-public?sheet=最新開團&view=banners',{cache:'no-store'})
+const homeCatalogUpdates={};
+const homeCatalogRequest=jiwuReadCatalog('https://jiwu-mac-relay.jiwusales.workers.dev/functions/v1/jiwu-public?sheet=最新開團&view=banners',{cache:'no-store'},homeCatalogUpdates)
   .then(response=>{if(!response.ok)throw new Error('資料暫時逃跑ㄌ，小法師捕捉中請稍等(๑⁼̴̀д⁼̴́๑)');return response.json();});
 homeCatalogRequest.catch(()=>{});
 </script>
@@ -190,11 +191,10 @@ homeCatalogRequest.catch(()=>{});
   const previousButton=document.getElementById('carousel-prev');
   const nextButton=document.getElementById('carousel-next');
 
-  let allRows=[],columns=0,dragged=false,pageCount=0,settleTimer,touching=false;
+  let allRows=[],columns=0,dragged=false,pageCount=0,settleTimer,touching=false,pendingHomeRows=null;
   const fallback='https://raw.githubusercontent.com/jiwusales/imgh/main/images/img_20260927162319_04b00fa2.png';
 
-  async function fetchSheetData(){
-    const json=await homeCatalogRequest;
+  function bannerRows(json){
     if(!json.table)throw new Error('無法讀取最新開團分頁');
     const headers=json.table.cols.map(col=>String(col.label||'').trim());
     const nameIndex=headers.indexOf('團名'),imageIndex=headers.indexOf('首圖'),shelfIndex=headers.indexOf('上架'),configIndex=headers.indexOf('開團設定');
@@ -283,9 +283,22 @@ homeCatalogRequest.catch(()=>{});
   function logicalPage(){return pageCount>1?((physicalPage()-1)%pageCount+pageCount)%pageCount:0;}
   function settleLoop(){
     clearTimeout(settleTimer);
-    if(pageCount<2||down||touching)return;
+    if(down||touching)return;
     const page=physicalPage(),width=wrapper.clientWidth;
-    if(Math.abs(wrapper.scrollLeft-page*width)>1)return;
+    if(width&&Math.abs(wrapper.scrollLeft-page*width)>1)return;
+    if(pendingHomeRows){
+      const next=pendingHomeRows;pendingHomeRows=null;
+      const visible=inner.children[page]?.querySelector('a')?.href,previous=logicalPage();
+      renderCarousel(next);
+      if(pageCount>1){
+        const pages=[...inner.querySelectorAll('.carousel-page:not([data-loop-clone])')];
+        const matching=visible?pages.findIndex(p=>[...p.querySelectorAll('a')].some(a=>a.href===visible)):-1;
+        wrapper.scrollTo({left:(1+(matching>=0?matching:Math.min(previous,pageCount-1)))*width,behavior:'instant'});
+        updateDots();
+      }
+      return;
+    }
+    if(pageCount<2)return;
     if(page===0||page===pageCount+1){
       wrapper.scrollTo({left:(page===0?pageCount:1)*width,behavior:'instant'});
     }
@@ -316,7 +329,7 @@ homeCatalogRequest.catch(()=>{});
   let down=false,startX=0,startScroll=0;
   wrapper.addEventListener('mousedown',e=>{if(e.button!==0)return;down=true;dragged=false;startX=e.clientX;startScroll=wrapper.scrollLeft;});
   window.addEventListener('mousemove',e=>{if(!down)return;if(Math.abs(e.clientX-startX)>5){dragged=true;wrapper.style.scrollSnapType='none';e.preventDefault();wrapper.scrollLeft=startScroll-(e.clientX-startX);}});
-  window.addEventListener('mouseup',()=>{if(!down)return;down=false;wrapper.style.scrollSnapType='';if(dragged)wrapper.scrollTo({left:Math.round(wrapper.scrollLeft/wrapper.clientWidth)*wrapper.clientWidth,behavior:'smooth'});});
+  window.addEventListener('mouseup',()=>{if(!down)return;down=false;wrapper.style.scrollSnapType='';if(dragged)wrapper.scrollTo({left:Math.round(wrapper.scrollLeft/wrapper.clientWidth)*wrapper.clientWidth,behavior:'smooth'});if(pendingHomeRows){clearTimeout(settleTimer);settleTimer=setTimeout(settleLoop,160);}});
   wrapper.addEventListener('click',e=>{if(dragged){e.preventDefault();dragged=false;}},true);
   wrapper.addEventListener('touchstart',()=>{dragged=false;touching=true;clearTimeout(settleTimer);},{passive:true});
   function finishTouch(){touching=false;clearTimeout(settleTimer);settleTimer=setTimeout(settleLoop,160);}
@@ -326,14 +339,21 @@ homeCatalogRequest.catch(()=>{});
 
   async function init(){
     try{
-      const rows=await fetchSheetData();
-      renderCarousel(rows);
+      renderCarousel(bannerRows(await homeCatalogRequest));
+      const next=homeCatalogUpdates.next;
+      homeCatalogUpdates.next=null;
+      if(next)void next.then(fresh=>{
+        if(!fresh)return; // Keep the verified cached carousel if the network fails.
+        pendingHomeRows=bannerRows(JSON.parse(fresh));
+        clearTimeout(settleTimer);settleTimer=setTimeout(settleLoop,160);
+      }).catch(error=>console.warn('首頁開團背景更新失敗',error));
     }catch(e){
       console.error('載入失敗',e);
       const message=document.createElement('div');
       message.className='carousel-message';
       message.textContent='資料暫時逃跑ㄌ，小法師捕捉中請稍等(๑⁼̴̀д⁼̴́๑)';
-      inner.replaceChildren(message);jiwuCatalogError(message);
+      message.setAttribute('role','status');
+      inner.replaceChildren(message);
     }
   }
 
