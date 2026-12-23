@@ -75,7 +75,14 @@ const esc=value=>String(value??'').replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;
 function safeURL(value){try{const url=new URL(value);return /^https?:$/.test(url.protocol)?url.href:''}catch(_){return ''}}
 function thumbnail(value){return window.jiwuProtectedImage(value)||'https://images.weserv.nl/?url='+encodeURIComponent(value)+'&w=640&q=75&output=webp'}
 const CACHE_KEY='jiwu_public_group_work_v2:'+API_URL;
-let loading=false,hasData=false,lastSuccess=0;
+let loading=false,hasData=false,lastSuccess=0,refreshTimer=null,nextRefresh=0;
+function scheduleGroupWork(){
+ clearTimeout(refreshTimer);
+ if(loading||document.hidden)return;
+ const remaining=nextRefresh-Date.now();
+ if(remaining<=0)void load();
+ else refreshTimer=setTimeout(scheduleGroupWork,Math.min(remaining,300000));
+}
 const WAIT_COPY='酷東西準備出現！稍等一下(੭ ᐕ)੭*⁾⁾';
 function validData(value){return !!value&&Array.isArray(value.entries)&&Array.isArray(value.categories)&&value.entries.every(entry=>entry&&typeof entry==='object'&&typeof entry.name==='string');}
 function syncInfo(message,retry=false){document.getElementById('syncText').textContent=retry?jiwuErrorText(message,'data'):message;document.getElementById('syncRetry').hidden=!retry;}
@@ -88,7 +95,7 @@ async function request(action,params={}){
  catch(error){if(error.name==='AbortError')throw new Error('連線逾時，請稍後重試');throw error;}finally{clearTimeout(timer);}
 }
 async function load(){
- if(loading)return;loading=true;syncInfo(hasData?'顯示上次資料，背景更新中…':WAIT_COPY);
+ if(loading)return;clearTimeout(refreshTimer);loading=true;syncInfo(hasData?'顯示上次資料，背景更新中…':WAIT_COPY);
  try{let next;
   try{next=await request('publicGroupWork');}
   catch(error){
@@ -99,7 +106,11 @@ async function load(){
   }
   if(!validData(next))throw new Error('團務資料格式不正確');const changed=!hasData||JSON.stringify(next.entries)!==JSON.stringify(data.entries)||JSON.stringify(next.categories)!==JSON.stringify(data.categories);data=next;hasData=true;lastSuccess=Date.now();if(changed)render();try{localStorage.setItem(CACHE_KEY,JSON.stringify({savedAt:lastSuccess,data}));}catch(_){}syncInfo('已同步 '+new Date(lastSuccess).toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit'}));}
  catch(error){if(hasData)syncInfo(jiwuErrorText(error,'system'),true);else{document.getElementById('activeGrid').innerHTML='<p class="empty">資料暫時逃跑ㄌ，小法師捕捉中請稍等(๑⁼̴̀д⁼̴́๑)</p>';syncInfo(error.message,true);}}
- finally{loading=false;}
+ finally{
+  loading=false;
+  nextRefresh=Date.now()+(document.getElementById('syncRetry').hidden?300000:60000);
+  scheduleGroupWork();
+ }
 }
 function compare(a,b){const ao=Number(a.workOrder),bo=Number(b.workOrder),ha=Number.isFinite(ao)&&ao>0,hb=Number.isFinite(bo)&&bo>0;if(ha||hb){if(ha&&hb)return ao-bo;return ha?-1:1}const date=x=>{const m=String(x.name||'').match(/^(\d{2})(\d{2})/);return m?Number(m[1])*32+Number(m[2]):-1};return date(b)-date(a)}
 function shown(){return data.entries.filter(entry=>filter==='全部'||entry.category===filter).sort(compare)}
@@ -109,8 +120,7 @@ function cards(entries){return entries.map(entry=>{const image=safeURL(entry.ima
 function setFilter(value){filter=value;render()}
 restoreCache();
 load();
-setInterval(()=>{if(!document.hidden)load();},60000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-lastSuccess>15000)load();});
+document.addEventListener('visibilitychange',scheduleGroupWork);
 </script>
 </body>
 </html>
