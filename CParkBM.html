@@ -20,7 +20,8 @@
 <script id="jiwu-failover-config">window.JIWU_FAILOVER_CONFIG={"primaryOrigin":"https://jiwu-mac-relay.jiwusales.workers.dev","backupOrigin":"https://jiwu-api.eu1.netbird.services","preferredRoute":"primary"};</script>
 <script id="jiwu-failover-transport" src="jiwu-transport.js?v=20261213-catalog-recovery-1"></script>
 <!-- JIWU_FAILOVER:END -->
-<script src="catalog-reader.js?v=20261215-wait-copy"></script>
+<script src="catalog-live.js?v=20261225-live-1"></script>
+<script src="catalog-reader.js?v=20261225-live-1"></script>
 
 <script id="jiwu-friendly-errors">
 // Display wording only: original errors remain available to retry/offline logic.
@@ -497,10 +498,12 @@ function getCartSourceName(item){
 
 
 // 載入試算表資料（安全轉換字串型態）
-function loadData() {
-  return catalogDataRequest.then(t => {
+// 即時更新時，用最新資料重畫同一頁。
+window.jiwuShowCatalog = data => loadData(null, data);
+function loadData(_event, fresh) {
+  return (fresh ? Promise.resolve() : catalogDataRequest).then(t => {
     try {
-      const data = JSON.parse(t.substr(47).slice(0,-2));
+      const data = fresh || JSON.parse(t.substr(47).slice(0,-2));
 
       // 依標題名稱找出每個欄位在試算表中的實際位置
       const HEADER_NAMES = { ip: "IP", role: "角色", type: "種類", name: "名稱", originalPrice: "原價", price: "售價", colStock: "庫存", colShop: "店面", colNonStock: "非現", status: "狀態", sn: "貨號", img: "圖片", url: "商品網址", size: "尺寸",format:"格式", launchConfig:"開團設定", note: "首圖" };

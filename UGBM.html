@@ -20,7 +20,8 @@
 <script id="jiwu-failover-config">window.JIWU_FAILOVER_CONFIG={"primaryOrigin":"https://jiwu-mac-relay.jiwusales.workers.dev","backupOrigin":"https://jiwu-api.eu1.netbird.services","preferredRoute":"primary"};</script>
 <script id="jiwu-failover-transport" src="jiwu-transport.js?v=20261213-catalog-recovery-1"></script>
 <!-- JIWU_FAILOVER:END -->
-<script src="catalog-reader.js?v=20261215-wait-copy"></script>
+<script src="catalog-live.js?v=20261225-live-1"></script>
+<script src="catalog-reader.js?v=20261225-live-1"></script>
 
 <script id="jiwu-friendly-errors">
 // Display wording only: original errors remain available to retry/offline logic.
@@ -478,9 +479,11 @@ function getCartSourceName(item){
 
 // 載入試算表資料（安全轉換字串型態）
 // 所有商品資料統一從 Mac local backend 的商品庫存讀取。
-async function loadData() {
+// 即時更新時，用最新資料重畫同一頁。
+window.jiwuShowCatalog = data => loadData(null, data);
+async function loadData(_event, fresh) {
   try {
-    const inventory = await catalogDataRequest;
+    const inventory = fresh || await catalogDataRequest;
     if (!inventory.table || !Array.isArray(inventory.table.rows)) throw new Error('商品資料格式不正確');
     const headers=inventory.table.cols.map(column=>String(column.label||'').trim());
     const read=(row,label)=>{const cell=row.c?.[headers.indexOf(label)];return String(cell?.v??cell?.f??'').trim();};

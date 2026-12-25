@@ -20,7 +20,8 @@
 <script id="jiwu-failover-config">window.JIWU_FAILOVER_CONFIG={"primaryOrigin":"https://jiwu-mac-relay.jiwusales.workers.dev","backupOrigin":"https://jiwu-api.eu1.netbird.services","preferredRoute":"primary"};</script>
 <script id="jiwu-failover-transport" src="jiwu-transport.js?v=20261213-catalog-recovery-1"></script>
 <!-- JIWU_FAILOVER:END -->
-<script src="catalog-reader.js?v=20261215-wait-copy"></script>
+<script src="catalog-live.js?v=20261225-live-1"></script>
+<script src="catalog-reader.js?v=20261225-live-1"></script>
 
 <script id="jiwu-friendly-errors">
 // Display wording only: original errors remain available to retry/offline logic.
@@ -385,7 +386,7 @@ async function refreshCatalogStock(afterOrder = false) {
   if (!catalogRefresh) {
     const epoch = catalogOrderEpoch;
     catalogRefresh = requestCatalogData("no-store").then(data => {
-      if (epoch === catalogOrderEpoch) renderCatalogData(data);
+      if (epoch === catalogOrderEpoch) { renderCatalogData(data); window.jiwuCatalogLive?.displayed(data); }
     })
       .catch(error => console.warn('商品貨況更新失敗', error)).finally(() => { catalogRefresh = null; });
   }
@@ -397,8 +398,10 @@ function refreshVisibleCatalog() {
 }
 
 // 載入試算表資料（安全轉換字串型態）
-function renderCatalogData(t) {
-  const data = JSON.parse(t.substr(47).slice(0,-2));
+// 即時更新時，用最新資料重畫同一頁。
+window.jiwuShowCatalog = data => renderCatalogData(null, data);
+function renderCatalogData(t, fresh) {
+  const data = fresh || JSON.parse(t.substr(47).slice(0,-2));
   if (data.scope?.catalog !== CONFIG.CATALOG_KEY) throw new Error("商品目錄來源不符");
 
   // 依標題名稱找出每個欄位在試算表中的實際位置
