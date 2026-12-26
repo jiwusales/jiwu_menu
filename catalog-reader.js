@@ -5,6 +5,8 @@
  const endpoint='https://jiwu-mac-relay.jiwusales.workers.dev/functions/v1/jiwu-public';
  const sheets=['商品庫存','最新開團','景品開團','尚未上架'];
  // Pages with catalog-live.js keep updating; every other page keeps its old behaviour.
+const isStockCatalog = value => value === 'STOCK' || value === 'STOCK_MENU' ||
+  (value.startsWith('STOCK:') && value.length <= 206 && !!value.slice(6).trim() && !/[\x00-\x1f\x7f]/.test(value));
  const inventoryPages=['CHWBM','CParkBM','CKRUD','NGNBM','UGBM'];
  const scopeKeys=['group','catalog','first','view'];
  const prefix='/*O_o*/\ngoogle.visualization.Query.setResponse(';
@@ -71,6 +73,9 @@
   if(scope){
    const [key,value]=scope;
    if(!data.scope||Object.keys(data.scope).length!==1||data.scope[key]!==value)throw Error('Invalid catalog scope');
+   if(key==='catalog'&&isStockCatalog(value)&&(!Array.isArray(data.stockIps)||
+      !data.stockIps.every(ip=>typeof ip==='string'&&ip.trim())||(value==='STOCK_MENU'&&table.rows.length)))
+    throw Error('Invalid stock index');
    if((key==='group'||key==='first')&&(!Array.isArray(data.groups)||!data.groups.every(group=>typeof group==='string'&&group)))
     throw Error('Invalid catalog groups');
   }else if(data.scope!==undefined)throw Error('Unexpected catalog scope');
@@ -128,7 +133,7 @@
   if((selector==='group'&&(sheet==='商品庫存'||!selection))||
      (selector==='first'&&(sheet==='商品庫存'||selection!=='1'))||
      (selector==='view'&&(sheet!=='最新開團'||selection!=='banners'))||
-     (selector==='catalog'&&(sheet!=='商品庫存'||!inventoryPages.includes(selection))))return fetch(input,init);
+     (selector==='catalog'&&(sheet!=='商品庫存'||(!inventoryPages.includes(selection)&&!isStockCatalog(selection)))))return fetch(input,init);
   const scope=selector?[selector,selector==='first'?true:selection]:null;
   const gviz=format==='gviz',cacheURL=new URL('./.catalog/'+encodeURIComponent(sheet),location.href);
   if(selector)cacheURL.searchParams.set(selector,selection);
@@ -171,7 +176,7 @@
   const cached=Promise.race([readCache(key,sheet,scope),wait(1200).then(()=>null)]);
   const fallback=scope&&updates?cached.then(entry=>entry&&{cached:entry}):wait(1800).then(()=>null);
   const showLive=(json,confirmed)=>{
-   if(window.jiwuCatalogLive&&!updates&&selector==='catalog')window.jiwuCatalogLive.show({sheet,scope:'catalog='+selection,data:JSON.parse(json),
+   if(window.jiwuCatalogLive&&!updates&&selector==='catalog')window.jiwuCatalogLive.show({sheet,scope:'catalog='+encodeURIComponent(selection),data:JSON.parse(json),
     render:data=>window.jiwuShowCatalog(data),confirmed});
   };
   const first=await Promise.race([live,fallback]);

@@ -35,6 +35,13 @@
             <img src="${imageBase}${image}" alt="" loading="lazy" decoding="async">${name}
           </a>`).join('')}
       </div>
+      <details id="stock-menu">
+        <summary class="menu-item launch-summary">
+          <img src="icons/stock-sign.png" alt="">
+          <span>綜合現貨</span><span class="launch-chevron" aria-hidden="true"></span>
+        </summary>
+        <div class="launch-group-list" tabindex="0" aria-label="綜合現貨"></div>
+      </details>
     </nav>
   `);
 
@@ -126,15 +133,68 @@
     }
   }
 
+  const stock = document.getElementById('stock-menu');
+  const stockList = stock.querySelector('.launch-group-list');
+  let stockUpdated = 0, stockLoading = false;
+  function updateStock(ips) {
+    if (!Array.isArray(ips)) throw Error('缺少現貨清單');
+    const section = document.createElement('section');
+    const selected = new URLSearchParams(location.search).get('ip') || '';
+    for (const ip of ['', ...ips]) {
+      const link = document.createElement('a');
+      link.className = 'launch-group-link';
+      link.textContent = ip || '全部現貨';
+      link.href = 'STOCK.html' + (ip ? '?ip=' + encodeURIComponent(ip) : '');
+      if (location.pathname.endsWith('/STOCK.html') && selected === ip) link.setAttribute('aria-current', 'page');
+      section.append(link);
+    }
+    stockList.replaceChildren(section);
+    stockUpdated = Date.now();
+  }
+  window.jiwuUpdateStockMenu = updateStock;
+
+  // 目錄內沿用現貨頁的 IP 名單。其他頁面只在展開時讀取 IP，不抓商品。
+  async function loadStock() {
+    if (stockLoading || Date.now() - stockUpdated < 60000) return;
+    stockLoading = true;
+    const started = stockUpdated;
+    if (!started) stockList.textContent = '載入中…';
+    try {
+      const updates = {};
+      const response = await window.jiwuReadCatalog(
+        'https://jiwu-mac-relay.jiwusales.workers.dev/functions/v1/jiwu-public?sheet=商品庫存&catalog=STOCK_MENU',
+        {cache: 'no-store'}, updates
+      );
+      if (!response.ok) throw Error('現貨清單讀取失敗');
+      const data = await response.json();
+      if (started !== stockUpdated) return;
+      updateStock(data.stockIps);
+      const saved = stockUpdated;
+      const latest = await updates.next;
+      if (latest && saved === stockUpdated) updateStock(JSON.parse(latest).stockIps);
+    } catch {
+      if (!stockUpdated) {
+        const retry = document.createElement('button');
+        retry.type = 'button';
+        retry.textContent = '讀取失敗，點此重試';
+        retry.addEventListener('click', loadStock);
+        stockList.replaceChildren(retry);
+      }
+    } finally {
+      stockLoading = false;
+    }
+  }
+
   function toggleMenu(open) {
     button.setAttribute('aria-expanded', String(open));
     overlay.hidden = !open;
     menu.toggleAttribute('inert', !open);
     menu.classList.toggle('open', open);
     if (open) {
-      const fixedHeight = header.offsetHeight + summary.offsetHeight + items.offsetHeight;
+      const fixedHeight = header.offsetHeight + summary.offsetHeight + stock.querySelector("summary").offsetHeight + items.offsetHeight;
       menu.style.setProperty('--menu-fixed-height', fixedHeight + 'px');
       if (details.open) loadGroups();
+      if (stock.open) loadStock();
     } else {
       button.focus({preventScroll: true});
     }
@@ -143,8 +203,15 @@
   button.addEventListener('click', () => toggleMenu(true));
   button.disabled = false;
   overlay.addEventListener('click', () => toggleMenu(false));
+  stock.addEventListener('toggle', () => {
+    if (stock.open) {
+      details.open = false;
+      loadStock();
+      requestAnimationFrame(() => stock.scrollIntoView({block: 'nearest'}));
+    }
+  });
   details.addEventListener('toggle', () => {
-    if (details.open) loadGroups();
+    if (details.open) { stock.open = false; loadGroups(); }
   });
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape' && menu.classList.contains('open')) toggleMenu(false);

@@ -48,7 +48,7 @@ window.jiwuErrorText=function(error,kind){
   <link rel="dns-prefetch" href="//jiwu-mac-relay.jiwusales.workers.dev">
 
   <meta name="theme-color" content="#dac7b7" />
-  
+
 <script>
 // 首頁開團資料與圖片並行下載。
 const homeCatalogUpdates={};
@@ -89,21 +89,32 @@ homeCatalogRequest.catch(()=>{});
     .social-divider{background-color:#F9F6F0;display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:20px;padding:15px 0;margin-top:40px}
     .social-divider a img{width:40px}
     .social-divider .map-icon{box-sizing:border-box;height:40px;padding:4px;border-radius:50%;background:#7A6A56}
-    .role-buttons{max-width:960px;margin:20px auto 40px;padding:0 10px}
-    .role-buttons .row{display:flex;flex-wrap:wrap;justify-content:center;gap:20px}
-    .role-buttons .item{width:100px;text-align:center}
-    .role-buttons .item img{width:100%;border-radius:10px;transition:transform .2s}
-    .role-buttons .item span{display:block;font-size:.85em;color:#333;margin-top:8px;font-weight:bold}
-    @media(max-width:600px){
-      .role-buttons{--icon-size:min(22.5vw,100px);max-width:460px;padding:0}
-      .role-buttons .row{flex-wrap:nowrap;justify-content:space-evenly;gap:0}
-      .role-buttons .item{width:auto}
-      .role-buttons .item a{display:block}
-      /* 各圖兩側的透明留白不計入組寬，讓圖案和名稱中較寬的那個決定間距。 */
-      .role-buttons .item img{width:var(--icon-size);margin-inline:calc(-.13 * var(--icon-size))}
-      .role-buttons a[href="CHWBM.html"] img{margin-inline-start:calc(-.09 * var(--icon-size))}
-      .role-buttons a[href="CKRUD.html"] img{margin-inline:calc(-.04 * var(--icon-size))}
-      .role-buttons .item span{font-size:clamp(11px,3.5vw,.85em);margin-top:6px}
+    .role-buttons{--icon-size:100px;max-width:720px;margin:20px auto 40px;padding:0 10px}
+    .role-buttons .row{display:flex;justify-content:center;flex-wrap:wrap;row-gap:9px;margin-inline:30px}
+    .role-buttons .item{flex:0 0 calc(100% / 6 - 5px);min-width:0;text-align:center}
+    .role-buttons .item a{display:flex;flex-direction:column;align-items:center;gap:6px}
+    .role-buttons .item img{width:var(--icon-size);height:var(--icon-size);object-fit:contain;box-sizing:border-box;border-radius:10px}
+    .role-buttons .item span{font-size:.85em;color:#333;font-weight:bold}
+    .role-buttons a[href="STOCK.html"] img{padding:calc(var(--icon-size) * .10)}
+    @media(min-width:740px){
+      .role-buttons .row{column-gap:30px;flex-wrap:nowrap}
+      .role-buttons .item{flex:0 0 var(--art-width);min-width:0}
+      .role-buttons .item span{white-space:nowrap}
+      .role-buttons .item img{transform:translateX(var(--art-shift,0px))}
+      .role-buttons .item:nth-child(1){--art-width:74px;--art-shift:2px}
+      .role-buttons .item:nth-child(2){--art-width:69px;--art-shift:-2px}
+      .role-buttons .item:nth-child(3){--art-width:89px;--art-shift:0px}
+      .role-buttons .item:nth-child(4){--art-width:68px;--art-shift:1px}
+      .role-buttons .item:nth-child(5){--art-width:73px;--art-shift:-2px}
+    }
+
+    @media(max-width:640px){
+      .role-buttons{--icon-size:min(22.5vw,100px);max-width:460px;margin:12px auto 22px;padding:0}
+      .role-buttons .row{margin-inline:20px}
+      .role-buttons .item{flex-basis:calc(25% - 3px)}
+      .role-buttons .item span{font-size:clamp(10px,3.35vw,.85em)}
+      .role-buttons .item a{gap:3px}
+      .section-divider{margin-bottom:12px}
     }
     footer{text-align:center;padding:20px 10px;font-size:1em;color:#333}
   </style>
@@ -152,6 +163,12 @@ homeCatalogRequest.catch(()=>{});
       <a href="NGNBM.html">
         <img src="https://raw.githubusercontent.com/jiwusales/imgh/main/images_1350/07-2025xiong-sheng-ri-6_ef4b7863.webp" loading="lazy" decoding="async" />
         <span>Nagano白熊</span>
+      </a>
+    </div>
+    <div class="item" id="stock-shortcut">
+      <a href="STOCK.html">
+        <img src="icons/stock-sign.png" alt="" decoding="async" />
+        <span>綜合現貨</span>
       </a>
     </div>
   </div>

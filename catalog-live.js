@@ -157,7 +157,7 @@
  let target=null,push=null,timer=null,dueAt=Infinity,running=false,again=false,failures=0,relayAt=-Infinity,checkedAt=-Infinity,drawing=false;
  const visible=()=>!document.hidden&&navigator.onLine!==false;
  // Ignore revision and scope: another catalog's edit must not redraw this one.
- const content=data=>JSON.stringify([data.table,data.groups,data.groupMenu,data.prizeGroups]);
+ const content=data=>JSON.stringify([data.table,data.groups,data.groupMenu,data.prizeGroups,data.stockIps]);
  function parse(text){return JSON.parse(text.startsWith(gvizPrefix)?text.slice(gvizPrefix.length,-2):text);}
  function schedule(ms){
   const at=now()+ms;

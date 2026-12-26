@@ -78,7 +78,7 @@
   margin: 0 3px 4px 0;
   transition: transform .16s ease;
 }
-#launch-menu[open] .launch-chevron { transform: rotate(225deg); margin-bottom: 0; }
+#stock-menu[open] .launch-chevron, #launch-menu[open] .launch-chevron { transform: rotate(225deg); margin-bottom: 0; }
 .launch-group-list {
   box-sizing: border-box;
   max-height: max(128px, calc(100vh - var(--menu-fixed-height, 352px) - 10px));
@@ -128,3 +128,14 @@
 }
 .launch-group-link:active, .launch-group-link:hover { background: #fff3dd; color: #614928; }
 #side-menu :focus-visible { outline: 2px solid #e7ac5f; outline-offset: -2px; }
+
+#side-menu-items .menu-item:last-child { border-bottom: 1px solid #f0f0f0; }
+#side-menu #stock-menu summary img { box-sizing: border-box; padding: 4px; }
+#stock-menu .launch-group-link { padding-left: 36px; }
+#stock-menu .launch-group-link:is(:hover,:active,[aria-current]) { background: #f1edf5; color: #665079; }
+#stock-menu [aria-current] { font-weight: bold; }
+
+/* 不在選單或展開清單結尾加分隔線。 */
+#side-menu > details:last-child:not([open]) > summary,
+#side-menu .launch-group-list,
+#side-menu .launch-group-list > section:last-child > .launch-group-link:last-child { border-bottom: 0; }
