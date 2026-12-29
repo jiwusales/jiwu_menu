@@ -47,7 +47,18 @@ window.renderCheckoutSummary=function(){originalSummary();requestAnimationFrame(
 new ResizeObserver(()=>requestAnimationFrame(resizeThumbs)).observe(step);
 function numericPrice(item){const raw=String(item.price??'').trim();return /^\d+$/.test(raw)?Number(raw):null;}
 function amounts(items){let total=0,inquiry=false;for(const item of items){if(typeof isCartRestockItem==='function'&&isCartRestockItem(item))continue;const n=numericPrice(item);if(n===null)inquiry=true;else total+=n;}return {total,inquiry};}
-function fullName(item){const name=String(item.name||'').trim(),role=String(item.role||'').trim();const showRole=role&&!['其他角色','綜合角色','水族','動物','食物'].includes(role)&&!name.endsWith(role);return [name,showRole?role:'',item.selectedSize,item.selectedColor].filter(Boolean).join(' ');}
+function productOrderName(item){
+ const name=String(item.name||'').trim(),ip=String(item.productIpName||'').trim();
+ return ip&&name!==ip&&!name.startsWith(ip+' ')?ip+' '+name:name;
+}
+// The name prefix is for the outgoing message only; group, product ID, SKU,
+// persisted cart and structured order payload retain their original values.
+function lineMessageWithProductIp(){
+ const original=cart;
+ try{cart=original.map(item=>({...item,name:productOrderName(item)}));return generateLineMessage();}
+ finally{cart=original;}
+}
+function fullName(item){const name=productOrderName(item),role=String(item.role||'').trim();const showRole=role&&!['其他角色','綜合角色','水族','動物','食物'].includes(role)&&!name.endsWith(role);return [name,showRole?role:'',item.selectedSize,item.selectedColor].filter(Boolean).join(' ');}
 const logo=new Image();const logoReady=new Promise((resolve,reject)=>{logo.onload=resolve;logo.onerror=()=>reject(Error('明細圖示載入失敗，請重新整理。'));});logo.src=BRAND;
 function wrapText(ctx,text,width){const lines=[];let line='';for(const ch of String(text)){if(line&&ctx.measureText(line+ch).width>width){lines.push(line);line=ch}else line+=ch;}if(line)lines.push(line);return lines.length?lines:[''];}
 async function buildReceipt(snapshot){
@@ -78,7 +89,7 @@ window.handleCheckoutEntry=async function(){
  try{if(!await checkCart())return;if(!cart.length)return alert('購物車是空的唷！');
  if(mobile()){
   if(!requireChoices())return;
-  const message=generateLineMessage().replace(/（自取）$/,'')+'\n'+[payment,deliveryText(delivery)].filter(Boolean).join('/');
+  const message=lineMessageWithProductIp().replace(/（自取）$/,'')+'\n'+[payment,deliveryText(delivery)].filter(Boolean).join('/');
   if(typeof window.jiwuLaunchLineCheckout==='function')return window.jiwuLaunchLineCheckout(message);
   window.location.href=CONFIG.LINE_MSG_URL+encodeURIComponent(message);
   setTimeout(()=>{cart=[];saveCart();updateCartUI();toggleCart(false);},1500);
