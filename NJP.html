@@ -538,7 +538,14 @@ if(!noSale){
 card.onclick=()=>zoomCard(card);return card;
 }
 
-function formatName(n){if(!n)return n;return n.includes(" ")?n.split(" ").join("<br>"):n.length>9?n.slice(0,9)+"<br>"+n.slice(9):n}
+function jiwuLegacyNameUnits(c){return /^[\x21-\x7e]$/u.test(c)?1:2;}
+function jiwuLegacyNameWidth(text){return [...text].reduce((n,c)=>n+jiwuLegacyNameUnits(c),0);}
+function jiwuLegacyNameSplit(text,limit){
+ const chars=[...text];let used=0,at=0;
+ while(at<chars.length&&used+jiwuLegacyNameUnits(chars[at])<=limit*2){used+=jiwuLegacyNameUnits(chars[at++]);}
+ return chars.slice(0,at).join("")+"<br>"+chars.slice(at).join("");
+}
+function formatName(n){if(!n)return n;return n.includes(" ")?n.split(" ").join("<br>"):jiwuLegacyNameWidth(n)>18?jiwuLegacyNameSplit(n,9):n}
 function jiwuCardNoteHtml(item){const note=String(item?.productNote??"").trim();return note?`<div class="product-note">${jiwuSpecEscape(note)}</div>`:""}
 function formatNameWithRole(name,role){const value=String(name||""),formatted=value.includes(" ")?value.split(" ").join("<br>"):value;return formatted+' <span class="product-role">'+jiwuSpecEscape(role)+'</span>'}
 function zoomCard(c){
