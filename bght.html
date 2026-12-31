@@ -58,7 +58,7 @@ window.jiwuErrorText=function(error,kind){
 .tileImage img{display:block;width:100%;height:100%;aspect-ratio:auto;object-fit:cover;will-change:transform}
 .syncInfo{display:flex;align-items:center;justify-content:flex-end;gap:8px;min-height:24px;margin:-5px 0 12px;color:#888;font-size:12px}.syncInfo button{border:0;background:transparent;color:#9e8268;padding:4px;cursor:pointer}.skeleton{height:180px;border:1px solid var(--line);border-radius:13px;background:linear-gradient(#eef1f7 0 60%,#fff 60%);}.skeleton:after{content:"";display:block;margin:125px auto 0;width:65%;height:12px;border-radius:6px;background:#eee}
 </style>
-<script defer src="pull-refresh.js?v=20261231-2"></script>
+<script defer src="pull-refresh.js?v=20261231-data-1"></script>
 </head>
 <body>
 <main class="shell" id="app">
@@ -88,15 +88,21 @@ const WAIT_COPY='酷東西準備出現！稍等一下(੭ ᐕ)੭*⁾⁾';
 function validData(value){return !!value&&Array.isArray(value.entries)&&Array.isArray(value.categories)&&value.entries.every(entry=>entry&&typeof entry==='object'&&typeof entry.name==='string');}
 function syncInfo(message,retry=false){document.getElementById('syncText').textContent=retry?jiwuErrorText(message,'data'):message;document.getElementById('syncRetry').hidden=!retry;}
 function restoreCache(){
- try{const cached=JSON.parse(localStorage.getItem(CACHE_KEY)||'null');if(!validData(cached?.data))return false;data=cached.data;hasData=true;render();syncInfo('顯示上次資料，背景更新中…');return true;}catch(_){return false;}
+ try{const cached=JSON.parse(localStorage.getItem(CACHE_KEY)||'null');if(!validData(cached?.data))return false;data=cached.data;hasData=true;render();syncInfo('');return true;}catch(_){return false;}
 }
 async function request(action,params={}){
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),52000);
  try{const response=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action,...params}),signal:controller.signal});if(!response.ok)throw new Error('連線失敗（'+response.status+'）');const result=await response.json();if(!result.ok)throw new Error(result.error||'讀取失敗');return result;}
  catch(error){if(error.name==='AbortError')throw new Error('連線逾時，請稍後重試');throw error;}finally{clearTimeout(timer);}
 }
-async function load(){
- if(loading)return;clearTimeout(refreshTimer);loading=true;syncInfo(hasData?'顯示上次資料，背景更新中…':WAIT_COPY);
+let pendingLoad;
+function load(){
+ if(loading)return pendingLoad;
+ return pendingLoad=loadGroupWork();
+}
+window.jiwuRefreshPageData=load;
+async function loadGroupWork(){
+ clearTimeout(refreshTimer);loading=true;if(!hasData)syncInfo(WAIT_COPY);
  try{let next;
   try{next=await request('publicGroupWork');}
   catch(error){

@@ -20,7 +20,7 @@
 <script id="jiwu-failover-config">window.JIWU_FAILOVER_CONFIG={"primaryOrigin":"https://jiwu-mac-relay.jiwusales.workers.dev","backupOrigin":"https://jiwu-api.eu1.netbird.services","preferredRoute":"primary"};</script>
 <script id="jiwu-failover-transport" src="jiwu-transport.js?v=20261213-catalog-recovery-1"></script>
 <!-- JIWU_FAILOVER:END -->
-<script src="catalog-reader.js?v=20261215-wait-copy"></script>
+<script src="catalog-reader.js?v=20261231-data-1"></script>
 
 <script id="jiwu-friendly-errors">
 // Display wording only: original errors remain available to retry/offline logic.
@@ -116,7 +116,7 @@ homeCatalogRequest.catch(()=>{});
     }
     footer{text-align:center;padding:20px 10px;font-size:1em;color:#333}
   </style>
-<script defer src="pull-refresh.js?v=20261231-2"></script>
+<script defer src="pull-refresh.js?v=20261231-data-1"></script>
 </head>
 <body>
 
@@ -349,17 +349,32 @@ homeCatalogRequest.catch(()=>{});
   wrapper.addEventListener('touchcancel',finishTouch,{passive:true});
   let resizeTimer;window.addEventListener('resize',()=>{clearTimeout(resizeTimer);if(inner.querySelector('.carousel-message'))return;resizeTimer=setTimeout(()=>renderCarousel(),150);});
 
+  // Keep the visible carousel page. A slower initial cache update must not undo a pull.
+  let pulled=false;
+  window.jiwuRefreshPageData=async()=>{
+    const fresh=await window.jiwuReadFresh('最新開團','view=banners');
+    const rows=bannerRows(fresh);
+    pulled=true;
+    pendingHomeRows=null;
+    if(!inner.querySelector('.carousel-message')&&JSON.stringify(rows)===JSON.stringify(allRows))return;
+    pendingHomeRows=rows;
+    settleLoop();
+  };
+
   async function init(){
     try{
-      renderCarousel(bannerRows(await homeCatalogRequest));
+      const initial=await homeCatalogRequest;
+      if(pulled)return;
+      renderCarousel(bannerRows(initial));
       const next=homeCatalogUpdates.next;
       homeCatalogUpdates.next=null;
       if(next)void next.then(fresh=>{
-        if(!fresh)return; // Keep the verified cached carousel if the network fails.
+        if(!fresh||pulled)return; // Keep the verified cached carousel if the network fails.
         pendingHomeRows=bannerRows(JSON.parse(fresh));
         clearTimeout(settleTimer);settleTimer=setTimeout(settleLoop,160);
       }).catch(error=>console.warn('首頁開團背景更新失敗',error));
     }catch(e){
+      if(pulled)return;
       console.error('載入失敗',e);
       const message=document.createElement('div');
       message.className='carousel-message';

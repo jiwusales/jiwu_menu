@@ -148,13 +148,14 @@
  */
 (()=>{
  'use strict';
+ const manualOnly=document.currentScript?.hasAttribute('data-manual-only')||false;
  const direct='https://jiwu-api.eu1.netbird.services',path='/functions/v1/jiwu-public';
  const primary='https://jiwu-mac-relay.jiwusales.workers.dev';
  const anonKey='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzkyNzExMjc2LCJleHAiOjE4MjQyNDcyNzZ9.M3rL4u8tO_PQN-qW4kP8mkmIxI6Vdd4FgkhsuNPoxqk';
  const gvizPrefix='/*O_o*/\ngoogle.visualization.Query.setResponse(';
  const checkEvery=30000,relayEvery=60000,signalGap=2500,maxRetry=30000;
  const now=()=>performance.now();
- let target=null,push=null,timer=null,dueAt=Infinity,running=false,again=false,failures=0,relayAt=-Infinity,checkedAt=-Infinity,drawing=false;
+ let target=null,push=null,timer=null,dueAt=Infinity,running=false,again=false,failures=0,relayAt=-Infinity,checkedAt=-Infinity,drawing=null;
  const visible=()=>!document.hidden&&navigator.onLine!==false;
  // Ignore revision and scope: another catalog's edit must not redraw this one.
  const content=data=>JSON.stringify([data.table,data.groups,data.groupMenu,data.prizeGroups,data.stockIps]);
@@ -234,8 +235,11 @@
   if(document.readyState==='loading')await new Promise(done=>document.addEventListener('DOMContentLoaded',done,{once:true}));
   await new Promise(done=>setTimeout(done));
  }
- async function draw(){
-  if(drawing)return;drawing=true;
+ function draw(){
+  if(!drawing)drawing=drawPending().finally(()=>{drawing=null;});
+  return drawing;
+ }
+ async function drawPending(){
   try{
    await ready();
    while(target?.next){
@@ -252,16 +256,16 @@
     dispatchEvent(new CustomEvent('jiwu-catalog-live',{detail:{revision:data.revision}}));
    }
   }catch(error){console.error(error);}
-  finally{drawing=false;}
  }
  // The back office signals every change of any kind, often in bursts. The first
  // one is checked at once, the rest at most every 2.5 seconds.
  const signalled=()=>schedule(Math.max(Math.random()*250,checkedAt+signalGap-now()));
  async function check(){
-  if(!target||!visible())return;
+  if(!target||!visible()||manualOnly)return;
+  if(target.refreshing){schedule(signalGap);return;}
   if(running){again=true;return;}
   running=true;again=false;checkedAt=now();
-  const page=target,route={relay:false};
+  const page=target,epoch=page.epoch,route={relay:false};
   try{
    const sheet='sheet='+encodeURIComponent(page.sheet);
    const {revision,table}=await get(sheet+'&check=1',route);
@@ -272,20 +276,19 @@
    if(revision!==page.revision){
     const data=await get(sheet+'&format=json&'+page.scope,route);
     if(!Array.isArray(data.table?.rows)||!Array.isArray(data.table.cols))throw Error('Invalid catalog');
-    if(page===target&&page.active()){
+    if(page===target&&page.active()&&page.epoch===epoch&&!page.refreshing){
      page.revision=data.revision;page.next=data;void draw();
-     page.confirmed?.();
     }
     // A shared read can have started before the change. Its own revision says so.
     settled=data.revision===revision;
-   }else page.confirmed?.();
+   }
    failures=0;schedule(settled?checkEvery+Math.random()*3000:1200);
   }catch(error){
    schedule(Math.min(maxRetry,2000*2**Math.min(failures++,4)));
   }finally{running=false;if(again){again=false;signalled();}}
  }
  function wake(){
-  if(!target)return;
+  if(!target||manualOnly)return;
   if(document.hidden){push?.stop();clearTimeout(timer);timer=null;dueAt=Infinity;return;}
   // Realtime goes only over the direct route: the Worker holds few sockets and
   // the back office needs them. Without a socket the timer still checks.
@@ -295,14 +298,31 @@
  document.addEventListener('visibilitychange',wake);
  addEventListener('pageshow',event=>{if(event.persisted){push?.stop();wake();}});
  addEventListener('online',()=>{push?.stop();wake();});
+ // A pull requests only the current catalog, IP or group. Supersede older checks
+ // without changing a newly selected group or an after-order stock update.
+ window.jiwuRefreshPageData=async()=>{
+  const page=target;
+  if(!page||!page.active())return window.jiwuRefreshInitial?.();
+  const epoch=++page.epoch;
+  page.refreshing=true;
+  try{
+   const data=await window.jiwuReadFresh(page.sheet,page.scope);
+   if(page!==target||!page.active()||page.epoch!==epoch)return;
+   page.onPull?.();
+   page.revision=data.revision;
+   page.next=data;
+   await draw();
+  }finally{page.refreshing=false;}
+ };
  window.jiwuCatalogLive={
   // Called by catalog-reader.js with exactly what the page is showing.
-  show({sheet,scope,data,render,active=()=>true,confirmed}){
-   target={sheet,scope,render,active,confirmed,content:content(data),revision:data.revision,next:null};
+  manualOnly,
+  show({sheet,scope,data,render,active=()=>true,onPull}){
+   target={sheet,scope,render,active,onPull,epoch:0,content:content(data),revision:data.revision,next:null};
    if(!document.hidden)wake();
   },
   // The page redrew itself from its own read (for example after an order).
-  displayed(text){if(target){const data=parse(text);target.content=content(data);target.revision=data.revision;schedule(500);}},
+  displayed(text){if(target){const data=parse(text);target.epoch++;target.next=null;target.content=content(data);target.revision=data.revision;schedule(500);}},
   status:()=>({socket:push?.status()||null,revision:target?.revision})
  };
 })();

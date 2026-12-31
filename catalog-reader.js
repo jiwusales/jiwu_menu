@@ -15,7 +15,6 @@ const isStockCatalog = value => value === 'STOCK' || value === 'STOCK_MENU' ||
  const variantPhotoStorage='jiwu-launch-variant-photos-v1';
  let variantPhotos;
  const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
- const onReady=fn=>document.readyState==='loading'?document.addEventListener('DOMContentLoaded',fn,{once:true}):fn();
  function storedVariantPhotos(){
   try{return new Map(JSON.parse(localStorage.getItem(variantPhotoStorage)||'[]'));}
   catch{return new Map();}
@@ -40,31 +39,26 @@ const isStockCatalog = value => value === 'STOCK' || value === 'STOCK_MENU' ||
  };
  function message(box,text,reload){
   const note=document.createElement('div');
-  note.style.cssText='display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px;padding:16px 12px;text-align:center;color:#554738;background:#fff9f0;font:14px/1.6 system-ui;overflow-wrap:anywhere';
+  note.style.cssText='display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px;padding:16px 12px;text-align:center;color:#554738;font:14px/1.6 system-ui;overflow-wrap:anywhere';
   note.setAttribute('role','status');
   note.textContent=text;
   if(reload){
    const button=document.createElement('button');
-   button.type='button';button.textContent='重新載入';
+   button.type='button';button.textContent='重試';
    button.style.cssText='border:1px solid #ab9070;border-radius:9px;padding:10px 16px;color:inherit;background:white;cursor:pointer;font:inherit';
-   button.onclick=()=>location.reload();note.append(button);
+   button.onclick=async()=>{
+    button.disabled=true;
+    try{await window.jiwuRefreshPageData();}
+    catch(error){console.warn('重試失敗',error);}
+    finally{button.disabled=false;}
+   };
+   note.append(button);
   }
   box.replaceChildren(note);
  }
  window.jiwuCatalogError=(box=document.getElementById('items-wrapper'))=>{
-  document.getElementById('jiwu-catalog-sync')?.remove();
   if(box)message(box,'商品資料暫時無法讀取，請再試一次。',true);
  };
- function notice(text,reload=false){
-  onReady(()=>{
-   const target=document.querySelector('.carousel-shell')||document.getElementById('items-wrapper');
-   if(!target)return;
-   let box=document.getElementById('jiwu-catalog-sync');
-   if(!text){box?.remove();return;}
-   if(!box){box=document.createElement('div');box.id='jiwu-catalog-sync';target.before(box);}
-   message(box,text,reload);
-  });
- }
  function validate(json,sheet,scope){
   const data=JSON.parse(json),table=data?.table;
   const labels=table?.cols?.map(col=>col.label);
@@ -173,12 +167,26 @@ const isStockCatalog = value => value === 'STOCK' || value === 'STOCK_MENU' ||
     }finally{wire?.finish();}
    }
   })().catch(error=>({error}));
+  if(updates?.freshOnly){
+   const result=await live;
+   if(!result.json||result.offline)throw result.error||Error('Fresh catalog unavailable');
+   return response(result.json,gviz);
+  }
   const cached=Promise.race([readCache(key,sheet,scope),wait(1200).then(()=>null)]);
   const fallback=scope&&updates?cached.then(entry=>entry&&{cached:entry}):wait(1800).then(()=>null);
-  const showLive=(json,confirmed)=>{
+  const showLive=json=>{
    if(window.jiwuCatalogLive&&!updates&&selector==='catalog')window.jiwuCatalogLive.show({sheet,scope:'catalog='+encodeURIComponent(selection),data:JSON.parse(json),
-    render:data=>window.jiwuShowCatalog(data),confirmed});
+    render:data=>window.jiwuShowCatalog(data)});
   };
+  if(!updates&&selector==='catalog'){
+   // A pull during initial loading joins the existing request. Retry a failed first read in place.
+   window.jiwuRefreshInitial=async()=>{
+    if(document.querySelector('[data-jiwu-wait]')){await live;return;}
+    const data=await window.jiwuReadFresh(sheet,'catalog='+encodeURIComponent(selection));
+    await window.jiwuShowCatalog(data);
+    showLive(JSON.stringify(data));
+   };
+  }
   const first=await Promise.race([live,fallback]);
   if(first?.rejected)return first.rejected;
   if(first?.json&&!first.offline){showLive(first.json);return response(first.json,gviz);}
@@ -190,21 +198,23 @@ const isStockCatalog = value => value === 'STOCK' || value === 'STOCK_MENU' ||
     (!result.offline||result.at>backup.at)?result.json:null);
    return response(backup.json,gviz);
   }
-  if(backup){
-   const stamp=new Date(backup.at).toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit',hour12:false});
-   const label='目前顯示 '+stamp+' 的商品資料。';
-   notice(label+'正在更新…');
-   if(window.jiwuCatalogLive){showLive(backup.json,()=>notice(''));return response(backup.json,gviz);}
-   void live.then(result=>{
-    if(result.json===backup.json)notice('');
-    else notice(result.json&&(!result.offline||result.at>backup.at)?'商品資料已更新，請重新載入。':label+'即時更新失敗，請重新載入。',true);
-   });
-   return response(backup.json,gviz);
-  }
+  // The cached cards stay usable while the live reader checks for changes.
+  if(backup){showLive(backup.json);return response(backup.json,gviz);}
   const result=first||await live;
   if(result.error)throw result.error;
   if(result.json)showLive(result.json);
   return result.rejected||response(result.json,gviz);
+ };
+ // Manual pulls use the same validation and cache keys, but never resolve from a snapshot.
+ window.jiwuReadFresh=async function(sheet,scope){
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),25000);
+  try{
+   const url=endpoint+'?sheet='+encodeURIComponent(sheet)+'&format=json&'+scope;
+   const res=await window.jiwuReadCatalog(url,{cache:'no-store',signal:controller.signal},{freshOnly:true});
+   if(!res.ok)throw Error('Catalog HTTP '+res.status);
+   return await res.json();
+  }finally{clearTimeout(timer);}
  };
  function waitForPicker(signal){
   const picking=()=>document.querySelector('.variant-overlay,.jiwu-format-overlay,.card-overlay');
@@ -272,12 +282,16 @@ const isStockCatalog = value => value === 'STOCK' || value === 'STOCK_MENU' ||
   }
   let initial=start();
   const showLive=(request,data,render,selected)=>window.jiwuCatalogLive?.show({sheet,scope:'group='+encodeURIComponent(selected),data,
-   render:fresh=>render(fresh,true,selected),active:()=>current===request});
+   render:fresh=>render(fresh,true,selected),active:()=>current===request,onPull:()=>{request.pulled=true;}});
   return async function load(render,showError){
    const box=document.getElementById('items-wrapper');
    if(box)box.innerHTML='<p role="status" data-jiwu-wait style="text-align:center;padding:24px 12px">'+waitCopy+'</p>';
    const request=initial&&(initial.originalHref===location.href||initial.resolvedHref===location.href)?initial:start();
    initial=null;
+   window.jiwuRefreshInitial=async()=>{
+    if(document.querySelector('[data-jiwu-wait]')){await request.pending;return;}
+    if(current===request)return load(render,showError);
+   };
    let timer;
    const expired=new Promise((resolve,reject)=>{
     timer=setTimeout(()=>{
@@ -311,14 +325,14 @@ const isStockCatalog = value => value === 'STOCK' || value === 'STOCK_MENU' ||
     })();
     const visible=await Promise.race([display,expired]);
     clearTimeout(timer);
-    if(!visible?.next||window.jiwuCatalogLive)return;
+    if(!visible?.next||(window.jiwuCatalogLive&&!window.jiwuCatalogLive.manualOnly))return;
     const update=await visible.next;
-    if(!update||current!==request)return;
+    if(!update||current!==request||request.pulled)return;
     const data=JSON.parse(update);
     if(visible.usesFirst&&data.groups[0]!==visible.selected)return;
     await waitForPicker(request.signal);
-    if(current===request&&!request.signal?.aborted){
-     try{render(data,true,visible.selected);}catch(error){console.error(error);}
+    if(current===request&&!request.signal?.aborted&&!request.pulled){
+     try{render(data,true,visible.selected);showLive(request,data,render,visible.selected);}catch(error){console.error(error);}
     }
    }catch(error){if(current===request)showError(error);}
    finally{clearTimeout(timer);}

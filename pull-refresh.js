@@ -3,22 +3,67 @@
   'use strict';
   if (!('ontouchstart' in window || navigator.maxTouchPoints)) return;
 
-  const threshold = 84;
+  const threshold = 76;
   const blocked = 'input,textarea,select,button,[contenteditable],#cart-trigger,#cart-panel,#side-menu,#menu-overlay,#cart-overlay-bg,#checkout-modal,.card-overlay,.variant-overlay,[role="dialog"]';
   const root = document.documentElement;
   root.style.overscrollBehaviorY = 'none';
 
+  // Leave the fixed header and cart in place. Only the content follows the finger.
+  const header = document.querySelector('.header-fixed');
+  const main = document.querySelector('#card-container, #app');
+  const content = main ? [main] : [...document.querySelectorAll('body > div, body > footer')];
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const hint = document.createElement('div');
   hint.id = 'jiwu-pull-refresh';
-  hint.setAttribute('role', 'status');
-  hint.style.cssText = `
-    position:fixed;top:calc(10px + env(safe-area-inset-top,0px));left:50%;
-    z-index:30000;pointer-events:none;padding:9px 16px;border-radius:24px;
-    font:600 14px/1.4 system-ui,sans-serif;white-space:nowrap;
-    background:#fffaf5;color:#604938;box-shadow:0 2px 12px #62492d33;
-  `;
+  hint.setAttribute('role', 'progressbar');
+  hint.setAttribute('aria-label', '更新資料');
+  hint.style.cssText = 'position:absolute;left:calc(50% - 10px);width:20px;height:20px;pointer-events:none;z-index:990';
+  for (let i = 0; i < 8; i++) {
+    const spoke = document.createElement('i');
+    spoke.style.cssText = `position:absolute;left:8.75px;top:0;width:2.5px;height:6px;border-radius:2px;
+      background:#85858a;transform-origin:1.25px 10px;transform:rotate(${45*i}deg);opacity:${0.22+i*0.11}`;
+    hint.append(spoke);
+  }
   hint.hidden = true;
   document.body.append(hint);
+
+  let spin, offset = 0;
+  function shift(y, ease) {
+    if (y === offset) return;
+    for (const node of content) {
+      if (ease && !reduced.matches) {
+        node.animate([{translate:'0 '+offset+'px'}, {translate:'0 '+y+'px'}],
+          {duration:190, easing:'cubic-bezier(.2,.8,.3,1)'});
+      }
+      node.style.translate = y ? '0 '+y+'px' : '';
+    }
+    offset = y;
+  }
+  function reset() {
+    spin?.cancel();
+    spin = null;
+    hint.hidden = true;
+    shift(0, true);
+  }
+  async function refresh() {
+    refreshing = true;
+    cancel();
+    shift(44, true);
+    hint.style.transform = 'translateY(12px)';
+    hint.style.opacity = '1';
+    if (!reduced.matches) {
+      spin = hint.animate([{rotate:'0deg'}, {rotate:'360deg'}],
+        {duration:800, iterations:Infinity, easing:'steps(8)'});
+    }
+    try {
+      await window.jiwuRefreshPageData();
+    } catch (error) {
+      console.warn('更新失敗，保留原有資料', error);
+    } finally {
+      refreshing = false;
+      reset();
+    }
+  }
 
   const passive = { capture: true, passive: true };
   let target, start, pulling = false, refreshing = false;
@@ -37,12 +82,12 @@
       target.removeEventListener('touchcancel', cancel, true);
       target = null;
     }
-    if (!refreshing) hint.hidden = true;
+    if (!refreshing && !hint.hidden) reset();
   }
 
   function begin(event) {
     cancel();
-    if (refreshing || event.touches.length !== 1 || !atTop() ||
+    if (refreshing || typeof window.jiwuRefreshPageData !== 'function' || event.touches.length !== 1 || !atTop() ||
         event.target.closest(blocked) || panelOpen()) return;
     start = event.touches[0];
     // Data can replace the touched card before release. Touch events still go to that node.
@@ -59,10 +104,15 @@
     if (!pulling && Math.max(dx, Math.abs(dy)) < 5) return;
     if (dy <= dx * 1.25) return cancel();
     event.preventDefault();
-    pulling = true;
-    const text = dy >= threshold ? '放開刷新' : '下拉刷新';
-    if (hint.textContent !== text) hint.textContent = text;
-    hint.style.transform = `translate(-50%, ${Math.min(dy / threshold, 1) * 52 - 52}px)`;
+    if (!pulling) {
+      hint.style.top = (header?.getBoundingClientRect().bottom || 0) + 'px';
+      pulling = true;
+    }
+    const progress = Math.min(1, dy / threshold);
+    const distance = 48 * progress + Math.min(20, Math.max(0, dy - threshold) * 0.16);
+    shift(distance, false);
+    hint.style.opacity = String(progress);
+    hint.style.transform = `translateY(${(distance - 20) / 2}px) scale(${progress}) rotate(${progress * 225}deg)`;
     hint.hidden = false;
   }
 
@@ -71,10 +121,7 @@
     const touch = event.changedTouches[0];
     const dy = touch.clientY - start.clientY;
     if (dy < threshold || dy <= Math.abs(touch.clientX - start.clientX) * 1.25) return cancel();
-    refreshing = true;
-    cancel();
-    hint.textContent = '刷新中…';
-    location.reload();
+    void refresh();
   }
 
   document.addEventListener('touchstart', begin, passive);
