@@ -78,5 +78,9 @@
   }
 
   document.addEventListener('touchstart', begin, passive);
-  window.addEventListener('pageshow', () => { refreshing = false; cancel(); });
+  window.addEventListener('pageshow', event => {
+    if (!event.persisted) return;
+    refreshing = false;
+    cancel();
+  });
 })();
