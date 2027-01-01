@@ -1639,8 +1639,10 @@ function getStockInfo(item) {
     tagColor = "#333";
   }
   else if (nonStockNum > 0) {
-    // Presentation and filtering are preorder; preserve the legacy order status for the cart quote.
-    return {tagKey:"預訂",tagText:"預訂",tagBg:"#C197D2",tagColor:"#fff",tagClass:"",
+    // Same quantity display as 最新開團; preserve order status and preorder filtering.
+    const limited=nonStockNum<=5;
+    const tagText=nonStockNum===1?"最後一個":limited?`剩餘${nonStockNum}個`:"可預訂";
+    return {tagKey:"預訂",tagText,tagBg:limited?"#EA5455":"#6C95B0",tagColor:"#fff",tagClass:"",
       preorderDisplay:true,orderTagText:nonStockRaw.includes("v")?"受注":"路上"};
   }
   else if (stockNum === 0 && (String(item.colShop ?? "").trim() === "" || Number(item.colShop) === 0)) {

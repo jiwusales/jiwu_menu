@@ -1310,7 +1310,9 @@ function getProductStockTag(item){
   const info=getItemOrderInfo(item);
   const quantity=Number(item.preorderQuantity)||0;
   if(info.tagKey!=="路上" || quantity<=0)return info;
-  return {...info,tagKey:"預購",tagText:"預訂",orderTagText:info.tagText,tagBg:STOCK_STYLES["預訂"].bg};
+  const limited=quantity<=5;
+  const tagText=quantity===1?"最後一個":limited?`剩餘${quantity}個`:"可預訂";
+  return {...info,tagKey:"預購",tagText,orderTagText:info.tagText,tagBg:limited?"#EA5455":info.tagBg};
 }
 
 function canAddItem(item){

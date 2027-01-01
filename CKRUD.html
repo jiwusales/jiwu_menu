@@ -1072,7 +1072,7 @@ function getStockInfo(item) {
   }
   else if (hasPreorder) {
     return {tagKey:"預訂",tagText:preorderQuantity>0?"受注":"路上",tagBg:"#C197D2",tagColor:"#fff",tagClass:"",
-      preorderQuantity,preorderDisplay:true};
+      preorderQuantity,displayPreorderQuantity:preorderQuantity>0?preorderQuantity:nonStockNum,preorderDisplay:true};
   }
   else if (stockNum === 0 && (shop === "" || Number(shop) === 0)) {
     tagKey = "預訂";
@@ -1084,7 +1084,10 @@ function getStockInfo(item) {
 
 function getProductStockTag(info) {
   if (!info.preorderDisplay) return info;
-  return {...info,tagText:"預訂",tagBg:"#C197D2"};
+  const quantity=info.displayPreorderQuantity;
+  const limited=quantity<=5;
+  const tagText=quantity===1?"最後一個":limited?`剩餘${quantity}個`:"可預訂";
+  return {...info,tagText,tagBg:limited?"#EA5455":"#6C95B0"};
 }
 
 function createCard(item) {
