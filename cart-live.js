@@ -4,8 +4,11 @@ const current=()=>typeof cart!=='undefined'&&Array.isArray(cart)?cart:[];
 const launchPreorderTagColor='#fab460';
 function cartStatusText(item){
  const status=item?.currentStatus;
- const fromLaunch=item?.catalogSheet==='最新開團'||(!item?.catalogSheet&&Boolean(item?.launchItemId));
- return fromLaunch&&(status==='路上'||status==='在路上')?'預訂':status;
+ if(status==='路上'||status==='在路上')return '預訂';
+ const amount=String(item?.colNonStock??'').normalize('NFKC').trim();
+ const reserved=Number(amount.replace(/^v|v$/ig,''));
+ if(status==='受注'&&(item?._cartMermaidPreorder===true||Number(item?.preorderQuantity)>0||Number(item?.colPreorder)>0||/^(?:v?\d+|\d+v)$/i.test(amount)&&reserved>0))return '預訂';
+ return status;
 }
 window.jiwuCartStatusText=cartStatusText;
 function paint(items){
@@ -63,7 +66,7 @@ function paintCartRows(){
     const badge=row.querySelector('.cart-tag');
     if(badge?.textContent.trim()===item.currentStatus){
      badge.textContent=status;
-     badge.style.backgroundColor=launchPreorderTagColor;
+     badge.style.backgroundColor=item?.catalogSheet==='商品庫存'?'#C197D2':launchPreorderTagColor;
     }
    }
 

@@ -314,7 +314,7 @@ window.jiwuErrorText=function(error,kind){
 .group-grid > .card > .card-photo-dots::-webkit-scrollbar{display:none}
 .group-grid > .card > .name > span{vertical-align:top}
 </style>
-<script type="module" src="cart-live.js?v=20261209-apparel-variants"></script>
+<script type="module" src="cart-live.js?v=20270101-preorder-tag"></script>
 <script src="catalog-locate.js?v=20261108-tmall-name-role" defer></script>
 <link rel="stylesheet" href="order-checkout.css?v=20261104-cardless-aligned">
 <link rel="stylesheet" href="catalog-menu.css?v=20261226-stock-1">
@@ -476,7 +476,7 @@ function fastImg(url){
   );
 }
 // 貨況勾選項目：key 對應 getStockInfo() 回傳的 tagKey，label 是勾選欄位顯示的文字
-// 「路上」已經在 getStockInfo() 裡直接併入「現貨」的 key，所以這裡不用另外列
+// 有預訂數量的商品依「預訂」篩選；實際現貨與店面仍優先。
 const STOCK_FILTER_OPTIONS = [
   { key: "現貨", label: "現貨" },
   { key: "預訂", label: "預訂" },
@@ -996,7 +996,7 @@ function jiwuApparelOrderInfo(item,row){
  const local=[item.stock,item.colStock,item.colShop,item.preorderQuantity,item.colNonStock].some(value=>parseFloat(String(value??'').replace(/^v/i,''))>0);
  if(row?.available!==false||item.paused||local)return info;
  const style=typeof STOCK_STYLES!=='undefined'?STOCK_STYLES['SOLD OUT']:null;
- return {...info,tagKey:'SOLD OUT',tagText:'S☹LD OUT',tagBg:style?.bg||'#3a3a3a',tagColor:style?.color||'#fff'};
+ return {...info,preorderDisplay:false,orderTagText:undefined,tagKey:'SOLD OUT',tagText:'S☹LD OUT',tagBg:style?.bg||'#3a3a3a',tagColor:style?.color||'#fff'};
 }
 function jiwuOpenApparelPicker(event,item,sourceCards=[item]){
  event?.stopPropagation();
@@ -1038,7 +1038,7 @@ function jiwuOpenApparelPicker(event,item,sourceCards=[item]){
   find('[data-apparel-message]').textContent=!row?'請選擇這個尺寸可用的顏色':!validIdentity?'這個規格暫時無法確認':!validPrice?'此規格尚未設定售價':chosen.paused?'暫停收單':'';
   if(!row){find('[data-apparel-price]').textContent='';return;}
   chosenInfo=jiwuApparelOrderInfo(chosen,row);
-  const stock=find('[data-apparel-stock]'),show=chosenInfo.tagKey&&chosenInfo.tagText!=="路上"&&CONFIG.VISIBLE_STOCK_TAGS.includes(chosenInfo.tagKey);
+  const stock=find('[data-apparel-stock]'),show=chosenInfo.preorderDisplay||chosenInfo.tagKey&&CONFIG.VISIBLE_STOCK_TAGS.includes(chosenInfo.tagKey);
   stock.style.display=show?'flex':'none';stock.textContent=chosenInfo.tagText||'';stock.style.background=chosenInfo.tagBg;stock.style.color=chosenInfo.tagColor;
   add.textContent=chosen.paused?'暫停收單':chosenInfo.tagKey==='SOLD OUT'?'補貨登記':'加入購物車';
   find('[data-apparel-price]').textContent=getDisplayPrice(chosen.price);
@@ -1055,7 +1055,7 @@ function jiwuOpenApparelPicker(event,item,sourceCards=[item]){
   button.onclick=event=>{event.stopPropagation();if(button.disabled)return;selectedColor=color;paint();};colorBox.append(button);
  });
  find('[data-apparel-color-row]').hidden=colors.length<2;
- add.onclick=event=>{event.stopPropagation();if(add.disabled||!chosen)return;addToCart(event,chosen,chosenInfo.tagText||'預訂',chosenInfo.tagBg,chosenInfo.tagColor);overlay.remove();};
+ add.onclick=event=>{event.stopPropagation();if(add.disabled||!chosen)return;addToCart(event,chosen,chosenInfo.orderTagText||chosenInfo.tagText||'預訂',chosenInfo.tagBg,chosenInfo.tagColor);overlay.remove();};
  find('.variant-close').onclick=()=>overlay.remove();overlay.onclick=event=>{if(event.target===overlay)overlay.remove();};
  paint();document.body.append(overlay);return true;
 }
@@ -1068,7 +1068,7 @@ function openVariantPicker(e,variants){
   const available=variants.filter(canAddItem);
   if(!available.length)return;
 
-  const first=available.find(x=>String(x.colStock||"").trim()!=="-")||available[0];
+  const first=available.find(x=>getStockInfo(x).tagKey!=="SOLD OUT")||available[0];
   const fv=parseItemVariant(first);
 
   let selectedColor=fv.color||"";
@@ -1079,7 +1079,7 @@ function openVariantPicker(e,variants){
   ov.className='variant-overlay';
 
   const firstInfo=getItemOrderInfo(first);
-  const showFirstTag=firstInfo.tagKey&&firstInfo.tagText!=="路上"&&CONFIG.VISIBLE_STOCK_TAGS.includes(firstInfo.tagKey);
+  const showFirstTag=firstInfo.preorderDisplay||firstInfo.tagKey&&CONFIG.VISIBLE_STOCK_TAGS.includes(firstInfo.tagKey);
 
   ov.innerHTML=`
     <div class="variant-card">
@@ -1225,7 +1225,7 @@ function openVariantPicker(e,variants){
     realSizeEl.textContent=String(selectedItem.actualSize||'').replace(/^[^:：]*[:：]\s*/, '');
 
     const info=getItemOrderInfo(selectedItem);
-    const showTag=info.tagKey&&info.tagText!=="路上"&&CONFIG.VISIBLE_STOCK_TAGS.includes(info.tagKey);
+    const showTag=info.preorderDisplay||info.tagKey&&CONFIG.VISIBLE_STOCK_TAGS.includes(info.tagKey);
 
     stockEl.style.display=showTag?"flex":"none";
 
@@ -1270,7 +1270,7 @@ function openVariantPicker(e,variants){
     if(!selectedItem)return;
 
     const info=getItemOrderInfo(selectedItem);
-    addToCart(ev,selectedItem,info.tagText||"預訂",info.tagBg,info.tagColor);
+    addToCart(ev,selectedItem,info.orderTagText||info.tagText||"預訂",info.tagBg,info.tagColor);
     ov.remove();
   };
 
@@ -1633,10 +1633,10 @@ function getStockInfo(item) {
 
   const stockNum = parseFloat(item.colStock) || 0;
   const shopNum = parseFloat(item.colShop) || 0;
-  const nonStockNum = parseFloat(item.colNonStock) || 0;
-  const nonStockRaw = String(item.colNonStock).toLowerCase();
+  const nonStockRaw = String(item.colNonStock??"").normalize("NFKC").trim().toLowerCase();
+  const nonStockNum = /^(?:v?\d+|\d+v)$/.test(nonStockRaw)?Number(nonStockRaw.replace(/^v|v$/g,"")):0;
 
-  if (item.colStock === "-") {
+  if (item.colStock === "-" && !(nonStockNum > 0)) {
     tagKey = "SOLD OUT";
     tagText = "S☹LD OUT";
     tagBg = "#3a3a3a";
@@ -1655,15 +1655,10 @@ function getStockInfo(item) {
     tagBg = "#FFF4BD";
     tagColor = "#333";
   }
-  else if (nonStockNum > 0 && nonStockRaw.endsWith('v')) {
-    tagKey = "受注";
-    tagText = "受注";
-    tagBg = "#B1DEC1";
-  }
   else if (nonStockNum > 0) {
-    tagKey = "現貨";
-    tagText = "路上";
-    tagBg = "#6C95B0";
+    // Presentation and filtering are preorder; preserve the legacy order status for the cart quote.
+    return {tagKey:"預訂",tagText:"預訂",tagBg:"#C197D2",tagColor:"#fff",tagClass:"",
+      preorderDisplay:true,orderTagText:nonStockRaw.includes("v")?"受注":"路上"};
   }
   else if (stockNum === 0 && (String(item.colShop ?? "").trim() === "" || Number(item.colShop) === 0)) {
     tagKey = "預訂";
@@ -1675,7 +1670,7 @@ function getStockInfo(item) {
 
 function createCard(variants,sectionColor=""){
   const usable=variants.filter(canAddItem);
-  const item=usable.find(x=>String(x.colStock||"").trim()!=="-")||usable[0]||variants[0];
+  const item=usable.find(x=>getStockInfo(x).tagKey!=="SOLD OUT")||usable[0]||variants[0];
   const card=document.createElement('div');
   card.className='card';card.dataset.catalogSkus=JSON.stringify(variants.map(v=>String(v.sn||'')));card.dataset.catalogIds=JSON.stringify(variants.map(v=>String(v.launchItemId||'')));
 
@@ -1684,11 +1679,11 @@ function createCard(variants,sectionColor=""){
     card.style.borderColor=borderColor.startsWith("#")?borderColor:"#"+borderColor;
   }
 
-  const allSoldOut=variants.every(x=>String(x.colStock||"").trim()==='-');
+  const allSoldOut=variants.every(x=>getStockInfo(x).tagKey==="SOLD OUT");
   const info=allSoldOut?getItemOrderInfo(variants[0]):getItemOrderInfo(item);
   if(allSoldOut)card.classList.add('is-sold-out');
 
-  const shouldShowTag=info.tagKey&&info.tagText!=="路上"&&CONFIG.VISIBLE_STOCK_TAGS.includes(info.tagKey)&&!(info.tagKey==="預訂"&&String(item.colStock??"").trim()==="");
+  const shouldShowTag=info.preorderDisplay||info.tagKey&&CONFIG.VISIBLE_STOCK_TAGS.includes(info.tagKey)&&!(info.tagKey==="預訂"&&String(item.colStock??"").trim()==="");
   const displayTagText=shouldShowTag?info.tagText:"";
   const finalTagClass=info.tagClass||(displayTagText.length>=2?"vertical":"");
   const tagHtml=displayTagText?`<div class="stock-tag ${finalTagClass}" style="background-color:${info.tagBg};color:${info.tagColor}">${displayTagText}</div>`:"";
@@ -1717,7 +1712,7 @@ function createCard(variants,sectionColor=""){
       if(isVariant)openVariantPicker(e,variants);
       else{
         const i=getItemOrderInfo(item);
-        addToCart(e,item,i.tagText||"預訂",i.tagBg,i.tagColor);
+        addToCart(e,item,i.orderTagText||i.tagText||"預訂",i.tagBg,i.tagColor);
       }
     };
   }

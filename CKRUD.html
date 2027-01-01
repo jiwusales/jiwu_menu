@@ -262,7 +262,7 @@ window.jiwuErrorText=function(error,kind){
   .stock-tag,.variant-stock{scale:.75;transform-origin:top left}
 }
 </style>
-<script type="module" src="cart-live.js?v=20261128-launch-preorder-line"></script>
+<script type="module" src="cart-live.js?v=20270101-preorder-tag"></script>
 <script src="catalog-locate.js?v=20261108-tmall-name-role" defer></script>
 <link rel="stylesheet" href="order-checkout.css?v=20261104-cardless-aligned">
 <link rel="stylesheet" href="catalog-menu.css?v=20261226-stock-1">
@@ -347,7 +347,7 @@ document.getElementById('top-msg').textContent = CONFIG.TOP_BAR_TEXT;
 let allItems = [], allCategories = [], allTypes = [], selectedTypes = [], selectedRole = null;
 let selectedStockFilters = [];
 // 貨況勾選項目：key 對應 getStockInfo() 回傳的 tagKey，label 是勾選欄位顯示的文字
-// 「路上」已經在 getStockInfo() 裡直接併入「現貨」的 key，所以這裡不用另外列
+// 有預訂數量的商品依「預訂」篩選；保留原人魚島受注扣數狀態。
 const STOCK_FILTER_OPTIONS = [
   { key: "現貨", label: "現貨" },
   { key: "受注", label: "受注" },
@@ -1045,9 +1045,10 @@ function getStockInfo(item) {
   const quantity = Number(marked?.[1] ?? marked?.[2]);
   const preorderQuantity = Number.isSafeInteger(quantity) ? quantity : null;
 
+  const hasPreorder = preorderQuantity > 0 || nonStockNum > 0;
   const unavailable = item.listing === "下架" ||
-    (stock.toLowerCase() === "x" && item.listing !== "上架" && !(preorderQuantity > 0));
-  const depleted = stockNum <= 0 && shopNum <= 0 && !preorderQuantity &&
+    (stock.toLowerCase() === "x" && item.listing !== "上架" && !hasPreorder);
+  const depleted = stockNum <= 0 && shopNum <= 0 && !hasPreorder &&
     (preorderQuantity === 0 || item.stockOutWhenEmpty || stock === "-");
 
   if (unavailable || depleted) {
@@ -1069,15 +1070,9 @@ function getStockInfo(item) {
     tagBg = "#FFF4BD";
     tagColor = "#333";
   }
-  else if (preorderQuantity > 0) {
-    tagKey = "受注";
-    tagText = "受注";
-    tagBg = "#B1DEC1";
-  }
-  else if (nonStockNum > 0) {
-    tagKey = "現貨";
-    tagText = "路上";
-    tagBg = "#6C95B0";
+  else if (hasPreorder) {
+    return {tagKey:"預訂",tagText:preorderQuantity>0?"受注":"路上",tagBg:"#C197D2",tagColor:"#fff",tagClass:"",
+      preorderQuantity,preorderDisplay:true};
   }
   else if (stockNum === 0 && (shop === "" || Number(shop) === 0)) {
     tagKey = "預訂";
@@ -1088,10 +1083,8 @@ function getStockInfo(item) {
 }
 
 function getProductStockTag(info) {
-  if (info.tagKey !== "受注") return info;
-  const quantity = info.preorderQuantity;
-  const tagText = quantity === 1 ? "最後一個" : quantity <= 5 ? `剩餘${quantity}個` : "可預訂";
-  return { ...info, tagText, tagBg: quantity <= 5 ? "#EA5455" : "#6C95B0" };
+  if (!info.preorderDisplay) return info;
+  return {...info,tagText:"預訂",tagBg:"#C197D2"};
 }
 
 function createCard(item) {
@@ -1106,7 +1099,7 @@ function createCard(item) {
   if (tagKey === "SOLD OUT") card.classList.add('is-sold-out'); // 灰階效果不受標籤顯示設定影響，只要是售完狀態就套用
 
   // 依照 CONFIG.VISIBLE_STOCK_TAGS 決定這個標籤是否要顯示
-  const shouldShowTag = tagKey && tagText !== "路上" && CONFIG.VISIBLE_STOCK_TAGS.includes(tagKey);
+  const shouldShowTag = orderInfo.preorderDisplay || tagKey && CONFIG.VISIBLE_STOCK_TAGS.includes(tagKey);
   const displayTagText = shouldShowTag ? tagText : "";
   const cartTagText = shouldShowTag || orderInfo.tagText === "路上" ? orderInfo.tagText : "";
 

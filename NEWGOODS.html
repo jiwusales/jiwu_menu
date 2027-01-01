@@ -255,7 +255,7 @@ body{font-family:Arial,sans-serif;background:#f9f9f9;margin:0;padding:0;color:va
 .group-grid > .card > .product-gallery > .photo-dots::-webkit-scrollbar{display:none}
 .group-grid > .card > .name > span{vertical-align:top}
 </style>
-<script type="module" src="cart-live.js?v=20261209-apparel-variants"></script>
+<script type="module" src="cart-live.js?v=20270101-preorder-tag"></script>
 <script src="catalog-locate.js?v=20261030-collection-wishes-v1" defer></script>
 <link rel="stylesheet" href="order-checkout.css?v=20261104-cardless-aligned">
 <script>function jiwuColorStyleMatrix(options){
@@ -1310,10 +1310,7 @@ function getProductStockTag(item){
   const info=getItemOrderInfo(item);
   const quantity=Number(item.preorderQuantity)||0;
   if(info.tagKey!=="路上" || quantity<=0)return info;
-
-  const limited=quantity<=5;
-  const tagText=quantity===1?"最後一個":limited?`剩餘${quantity}個`:"可預訂";
-  return {...info,tagKey:"預購",tagText,tagBg:limited?"#EA5455":info.tagBg};
+  return {...info,tagKey:"預購",tagText:"預訂",orderTagText:info.tagText,tagBg:STOCK_STYLES["預訂"].bg};
 }
 
 function canAddItem(item){
@@ -1631,7 +1628,7 @@ function jiwuApparelOrderInfo(item,row){
  const local=[item.stock,item.colStock,item.colShop,item.preorderQuantity,item.colNonStock].some(value=>parseFloat(String(value??'').replace(/^v/i,''))>0);
  if(row?.available!==false||item.paused||local)return info;
  const style=typeof STOCK_STYLES!=='undefined'?STOCK_STYLES['SOLD OUT']:null;
- return {...info,tagKey:'SOLD OUT',tagText:'S☹LD OUT',tagBg:style?.bg||'#3a3a3a',tagColor:style?.color||'#fff'};
+ return {...info,orderTagText:undefined,tagKey:'SOLD OUT',tagText:'S☹LD OUT',tagBg:style?.bg||'#3a3a3a',tagColor:style?.color||'#fff'};
 }
 function jiwuPickerDot(button,label,hex){
  const dot=document.createElement('span'),swatch=jiwuApparelSwatch(hex);
@@ -1750,7 +1747,7 @@ function jiwuOpenApparelPicker(event,item,sourceCards=[item]){
  });
  if(jiwuIsTalkingApparel(item)&&sizes.every(size=>/^(F|FREE)$/.test(size)))find('[data-apparel-size-row]').hidden=true;
  find('[data-apparel-color-row]').hidden=colors.length<2;
- add.onclick=event=>{event.stopPropagation();if(add.disabled||!chosen||!overlay.isConnected)return;addToCart(event,chosen,chosenInfo.tagText||'預訂',chosenInfo.tagBg,chosenInfo.tagColor);overlay.remove();};
+ add.onclick=event=>{event.stopPropagation();if(add.disabled||!chosen||!overlay.isConnected)return;addToCart(event,chosen,chosenInfo.orderTagText||chosenInfo.tagText||'預訂',chosenInfo.tagBg,chosenInfo.tagColor);overlay.remove();};
  find('.variant-close').onclick=()=>overlay.remove();overlay.onclick=event=>{if(event.target===overlay)overlay.remove();};
  paint();document.body.append(overlay);return true;
 }
