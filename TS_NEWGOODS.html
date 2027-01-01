@@ -669,6 +669,7 @@ function renderLaunchCatalog(data,refresh,group){
           sectionBanner,
           sectionColor,
           role:getV(r,COL.role)||" ",
+          hideRoleName:productConfig.hideRoleName==="1"?"1":"",
           kind:String(productConfig.productKind||''),
           ipName:typeof productConfig.ipName==='string'?productConfig.ipName.trim():'',
           name:getV(r,COL.name),
@@ -2260,7 +2261,7 @@ function generateLineMessage(){
 
       const hiddenRoles=["其他角色","綜合角色","水族","動物","食物"];
       const role=String(item.role||'').trim();
-      const roleText=role&&!hiddenRoles.includes(role)?' '+role:'';
+      const roleText=item.hideRoleName!=='1'&&role&&!hiddenRoles.includes(role)?' '+role:'';
 
       const variantText=getVariantDisplay(item).replaceAll("／","/");
 const optionText=variantText?` ${variantText}`:"";
@@ -2583,7 +2584,7 @@ function createCard(variants,sectionColor=""){
   const sizeHtml=jiwuCatalogSpecHtml(variants);
   const hiddenRoles=["其他角色","綜合角色","水族","動物","食物"];
   const role=String(item.role||"").trim();
-  const displayName=jiwuCatalogFamilyName(variants,item)+(role&&!hiddenRoles.includes(role)?` ${role}`:"");
+  const displayName=jiwuCatalogFamilyName(variants,item)+(item.hideRoleName!=="1"&&role&&!hiddenRoles.includes(role)?` ${role}`:"");
   const fullImg=fastImg(item.img);
 
   const immediate=false;
