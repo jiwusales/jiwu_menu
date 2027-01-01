@@ -4,6 +4,7 @@ const current=()=>typeof cart!=='undefined'&&Array.isArray(cart)?cart:[];
 const launchPreorderTagColor='#fab460';
 function cartStatusText(item){
  const status=item?.currentStatus;
+ if(status==='受注'&&[item?.colNonStock,item?.colPreorder,item?.preorderQuantity].some(v=>/^\d+\+$/.test(String(v??'').normalize('NFKC').trim())))return '受注';
  if(status==='路上'||status==='在路上')return '預訂';
  const amount=String(item?.colNonStock??'').normalize('NFKC').trim();
  const reserved=Number(amount.replace(/^v|v$/ig,''));

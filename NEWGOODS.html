@@ -64,7 +64,7 @@ const CONFIG={
   LINE_LINK:"https://line.me/R/ti/p/@tei8245t",
   LINE_MSG_URL:"https://line.me/R/oaMessage/@tei8245t/?",
   DEPLOY_URL:"https://jiwu-mac-relay.jiwusales.workers.dev/functions/v1/jiwu-public",
-  VISIBLE_STOCK_TAGS:["現貨","預購","SOLD OUT","暫停收單"]
+  VISIBLE_STOCK_TAGS:["現貨","預購","受注","SOLD OUT","暫停收單"]
 };
 async function resolveShortGroup(code,signal){
   if(!/^[a-f0-9]{6,8}$/.test(code))throw Error('短網址格式不正確');
@@ -255,7 +255,7 @@ body{font-family:Arial,sans-serif;background:#f9f9f9;margin:0;padding:0;color:va
 .group-grid > .card > .product-gallery > .photo-dots::-webkit-scrollbar{display:none}
 .group-grid > .card > .name > span{vertical-align:top}
 </style>
-<script type="module" src="cart-live.js?v=20270101-preorder-tag"></script>
+<script type="module" src="cart-live.js?v=20270101-made-to-order"></script>
 <script src="catalog-locate.js?v=20261030-collection-wishes-v1" defer></script>
 <link rel="stylesheet" href="order-checkout.css?v=20261104-cardless-aligned">
 <script>function jiwuColorStyleMatrix(options){
@@ -1277,7 +1277,7 @@ function getVariantKeyWithoutIp(item){
 
 function catalogLegacySoldOut(item){
   const stockVal=String(item.stock||"").trim();
-  return (item.stockOutWhenEmpty===true||stockVal==='-')&&!(Number(item.stock)>0||Number(item.preorderQuantity)>0);
+  return (item.stockOutWhenEmpty===true||stockVal==='-')&&!(Number(item.stock)>0||Number(String(item.preorderQuantity??"").replace(/\+$/,""))>0);
 }
 
 function catalogSizeStockOverride(item, selectedSize){
@@ -1308,7 +1308,7 @@ function getItemOrderInfo(item, size=item.selectedSize){
 
 function getProductStockTag(item){
   const info=getItemOrderInfo(item);
-  const quantity=Number(item.preorderQuantity)||0;
+  const quantity=Number(String(item.preorderQuantity??"").replace(/\+$/,""))||0;
   if(info.tagKey!=="路上" || quantity<=0)return info;
   const limited=quantity<=5;
   const tagText=quantity===1?"最後一個":limited?`剩餘${quantity}個`:"可預訂";
@@ -2471,7 +2471,7 @@ function getStockInfo(item){
     };
   }
 
-  if(Number(item.preorderQuantity)>0){const style=STOCK_STYLES["路上"];return{tagKey:"路上",tagText:"路上",tagBg:style.bg,tagColor:style.color,tagClass:style.tagClass};}
+  if(Number(String(item.preorderQuantity??"").replace(/\+$/,""))>0){const key=/^\d+\+$/.test(String(item.preorderQuantity??"").normalize("NFKC").trim())?"受注":"路上",style=STOCK_STYLES[key];return{tagKey:key,tagText:key,tagBg:style.bg,tagColor:style.color,tagClass:style.tagClass};}
 
   const key=String(item.status||"").trim();
   const style=STOCK_STYLES[key];

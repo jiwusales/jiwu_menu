@@ -316,7 +316,7 @@ window.jiwuErrorText=function(error,kind){
 .group-grid > .card > .card-photo-dots::-webkit-scrollbar{display:none}
 .group-grid > .card > .name > span{vertical-align:top}
 </style>
-<script type="module" src="cart-live.js?v=20270101-preorder-tag"></script>
+<script type="module" src="cart-live.js?v=20270101-made-to-order"></script>
 <script src="catalog-locate.js?v=20261108-tmall-name-role" defer></script>
 <link rel="stylesheet" href="order-checkout.css?v=20261104-cardless-aligned">
 <link rel="stylesheet" href="catalog-menu.css?v=20261226-stock-1">
@@ -481,6 +481,7 @@ function fastImg(url){
 const STOCK_FILTER_OPTIONS = [
   { key: "現貨", label: "現貨" },
   { key: "預訂", label: "預訂" },
+  { key: "受注", label: "受注" },
   { key: "SOLD OUT", label: "補貨登記" }
 ];
 let cart = JSON.parse(localStorage.getItem('jiwu_cart')) || [];
@@ -1619,7 +1620,7 @@ function getStockInfo(item) {
   const stockNum = parseFloat(item.colStock) || 0;
   const shopNum = parseFloat(item.colShop) || 0;
   const nonStockRaw = String(item.colNonStock??"").normalize("NFKC").trim().toLowerCase();
-  const nonStockNum = /^(?:v?\d+|\d+v)$/.test(nonStockRaw)?Number(nonStockRaw.replace(/^v|v$/g,"")):0;
+  const nonStockNum = /^(?:v?\d+|\d+[v+])$/.test(nonStockRaw)?Number(nonStockRaw.replace(/^v|[v+]$/g,"")):0;
 
   if (item.colStock === "-" && !(nonStockNum > 0)) {
     tagKey = "SOLD OUT";
@@ -1641,6 +1642,7 @@ function getStockInfo(item) {
     tagColor = "#333";
   }
   else if (nonStockNum > 0) {
+    if(nonStockRaw.endsWith('+'))return {tagKey:'受注',tagText:'受注',tagBg:'#B1DEC1',tagColor:'#fff',tagClass:'',preorderDisplay:true,orderTagText:'受注'};
     // Same quantity display as 最新開團; preserve order status and preorder filtering.
     const limited=nonStockNum<=5;
     const tagText=nonStockNum===1?"最後一個":limited?`剩餘${nonStockNum}個`:"可預訂";
