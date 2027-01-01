@@ -1038,7 +1038,7 @@ function jiwuOpenApparelPicker(event,item,sourceCards=[item]){
   find('[data-apparel-message]').textContent=!row?'請選擇這個尺寸可用的顏色':!validIdentity?'這個規格暫時無法確認':!validPrice?'此規格尚未設定售價':chosen.paused?'暫停收單':'';
   if(!row){find('[data-apparel-price]').textContent='';return;}
   chosenInfo=jiwuApparelOrderInfo(chosen,row);
-  const stock=find('[data-apparel-stock]'),show=chosenInfo.tagKey&&CONFIG.VISIBLE_STOCK_TAGS.includes(chosenInfo.tagKey);
+  const stock=find('[data-apparel-stock]'),show=chosenInfo.tagKey&&chosenInfo.tagText!=="路上"&&CONFIG.VISIBLE_STOCK_TAGS.includes(chosenInfo.tagKey);
   stock.style.display=show?'flex':'none';stock.textContent=chosenInfo.tagText||'';stock.style.background=chosenInfo.tagBg;stock.style.color=chosenInfo.tagColor;
   add.textContent=chosen.paused?'暫停收單':chosenInfo.tagKey==='SOLD OUT'?'補貨登記':'加入購物車';
   find('[data-apparel-price]').textContent=getDisplayPrice(chosen.price);
@@ -1079,7 +1079,7 @@ function openVariantPicker(e,variants){
   ov.className='variant-overlay';
 
   const firstInfo=getItemOrderInfo(first);
-  const showFirstTag=firstInfo.tagKey&&CONFIG.VISIBLE_STOCK_TAGS.includes(firstInfo.tagKey);
+  const showFirstTag=firstInfo.tagKey&&firstInfo.tagText!=="路上"&&CONFIG.VISIBLE_STOCK_TAGS.includes(firstInfo.tagKey);
 
   ov.innerHTML=`
     <div class="variant-card">
@@ -1225,7 +1225,7 @@ function openVariantPicker(e,variants){
     realSizeEl.textContent=String(selectedItem.actualSize||'').replace(/^[^:：]*[:：]\s*/, '');
 
     const info=getItemOrderInfo(selectedItem);
-    const showTag=info.tagKey&&CONFIG.VISIBLE_STOCK_TAGS.includes(info.tagKey);
+    const showTag=info.tagKey&&info.tagText!=="路上"&&CONFIG.VISIBLE_STOCK_TAGS.includes(info.tagKey);
 
     stockEl.style.display=showTag?"flex":"none";
 
@@ -1688,7 +1688,7 @@ function createCard(variants,sectionColor=""){
   const info=allSoldOut?getItemOrderInfo(variants[0]):getItemOrderInfo(item);
   if(allSoldOut)card.classList.add('is-sold-out');
 
-  const shouldShowTag=info.tagKey&&CONFIG.VISIBLE_STOCK_TAGS.includes(info.tagKey)&&!(info.tagKey==="預訂"&&String(item.colStock??"").trim()==="");
+  const shouldShowTag=info.tagKey&&info.tagText!=="路上"&&CONFIG.VISIBLE_STOCK_TAGS.includes(info.tagKey)&&!(info.tagKey==="預訂"&&String(item.colStock??"").trim()==="");
   const displayTagText=shouldShowTag?info.tagText:"";
   const finalTagClass=info.tagClass||(displayTagText.length>=2?"vertical":"");
   const tagHtml=displayTagText?`<div class="stock-tag ${finalTagClass}" style="background-color:${info.tagBg};color:${info.tagColor}">${displayTagText}</div>`:"";
