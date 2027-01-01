@@ -262,7 +262,7 @@ window.jiwuErrorText=function(error,kind){
   .stock-tag,.variant-stock{scale:.75;transform-origin:top left}
 }
 </style>
-<script type="module" src="cart-live.js?v=20270101-made-to-order"></script>
+<script type="module" src="cart-live.js?v=20270101-made-to-order-color"></script>
 <script src="catalog-locate.js?v=20261108-tmall-name-role" defer></script>
 <link rel="stylesheet" href="order-checkout.css?v=20261104-cardless-aligned">
 <link rel="stylesheet" href="catalog-menu.css?v=20261226-stock-1">
@@ -1071,7 +1071,7 @@ function getStockInfo(item) {
     tagColor = "#333";
   }
   else if (hasPreorder) {
-    if(nonStock.endsWith("+"))return {tagKey:"受注",tagText:"受注",tagBg:"#B1DEC1",tagColor:"#fff",tagClass:"",preorderQuantity};
+    if(nonStock.endsWith("+"))return {tagKey:"受注",tagText:"受注",tagBg:"#9BB4A8",tagColor:"#fff",tagClass:"",preorderQuantity};
     return {tagKey:"預訂",tagText:preorderQuantity>0?"受注":"路上",tagBg:"#C197D2",tagColor:"#fff",tagClass:"",
       preorderQuantity,displayPreorderQuantity:preorderQuantity>0?preorderQuantity:nonStockNum,preorderDisplay:true};
   }

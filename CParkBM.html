@@ -316,7 +316,7 @@ window.jiwuErrorText=function(error,kind){
 .group-grid > .card > .card-photo-dots::-webkit-scrollbar{display:none}
 .group-grid > .card > .name > span{vertical-align:top}
 </style>
-<script type="module" src="cart-live.js?v=20270101-made-to-order"></script>
+<script type="module" src="cart-live.js?v=20270101-made-to-order-color"></script>
 <script src="catalog-locate.js?v=20261108-tmall-name-role" defer></script>
 <link rel="stylesheet" href="order-checkout.css?v=20261104-cardless-aligned">
 <link rel="stylesheet" href="catalog-menu.css?v=20261226-stock-1">
@@ -1642,7 +1642,7 @@ function getStockInfo(item) {
     tagColor = "#333";
   }
   else if (nonStockNum > 0) {
-    if(nonStockRaw.endsWith('+'))return {tagKey:'受注',tagText:'受注',tagBg:'#B1DEC1',tagColor:'#fff',tagClass:'',preorderDisplay:true,orderTagText:'受注'};
+    if(nonStockRaw.endsWith('+'))return {tagKey:'受注',tagText:'受注',tagBg:'#9BB4A8',tagColor:'#fff',tagClass:'',preorderDisplay:true,orderTagText:'受注'};
     // Same quantity display as 最新開團; preserve order status and preorder filtering.
     const limited=nonStockNum<=5;
     const tagText=nonStockNum===1?"最後一個":limited?`剩餘${nonStockNum}個`:"可預訂";

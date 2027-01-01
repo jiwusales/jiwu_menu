@@ -90,7 +90,7 @@ body{font-family:Arial,sans-serif;background:#f9f9f9;margin:0;color:var(--text-c
 }
 </style>
 <script src="jiwu-data.js?v=20261030-workflow-cart-v1"></script>
-<script type="module" src="cart-live.js?v=20270101-made-to-order"></script>
+<script type="module" src="cart-live.js?v=20270101-made-to-order-color"></script>
 <link rel="stylesheet" href="order-checkout.css?v=20261104-cardless-aligned">
 <link rel="stylesheet" href="catalog-menu.css?v=20261226-stock-1">
 <script src="catalog-menu.js?v=20261226-stock-1" defer></script>
@@ -147,7 +147,7 @@ document.documentElement.style.setProperty("--active-color",CONFIG.ACTIVE_COLOR)
 document.getElementById("top-msg").textContent=CONFIG.TOP_BAR_TEXT;
 
 let allItems=[],allGroups=[],selectedGroup=null,groupSettings={};
-const STOCK_STYLES={"現貨":{bg:"#FFF4BD",color:"#333",tagClass:""},"SOLD OUT":{bg:"#3a3a3a",color:"#fff",tagClass:"sold-out"},"受注":{bg:"#B1DEC1",color:"#fff",tagClass:""},"路上":{bg:"#6C95B0",color:"#fff",tagClass:""},"預訂":{bg:"#C197D2",color:"#fff",tagClass:""}};
+const STOCK_STYLES={"現貨":{bg:"#FFF4BD",color:"#333",tagClass:""},"SOLD OUT":{bg:"#3a3a3a",color:"#fff",tagClass:"sold-out"},"受注":{bg:"#9BB4A8",color:"#fff",tagClass:""},"路上":{bg:"#6C95B0",color:"#fff",tagClass:""},"預訂":{bg:"#C197D2",color:"#fff",tagClass:""}};
 const CART_KEY="jiwu_jingpin_cart";
 let cart=[];try{cart=JSON.parse(localStorage.getItem(CART_KEY))||[]}catch(e){}
 function saveCart(){localStorage.setItem(CART_KEY,JSON.stringify(cart))}

@@ -1,4 +1,4 @@
-import {cartChanges} from './cart-catalog.mjs?v=20261119-soldout-cart-status';
+import {cartChanges} from './cart-catalog.mjs?v=20270101-made-to-order-color';
 let pending=null,checking=false;
 const current=()=>typeof cart!=='undefined'&&Array.isArray(cart)?cart:[];
 const launchPreorderTagColor='#fab460';
@@ -71,6 +71,10 @@ function paintCartRows(){
     }
    }
 
+   if(status==='受注'){
+    const badge=row.querySelector('.cart-tag');
+    if(badge)badge.style.backgroundColor='#9BB4A8';
+   }
    row.querySelector('[data-cart-issue]')?.remove();
    if(!item?._cartIssue)return;
    const warning=document.createElement('div');
